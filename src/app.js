@@ -127,7 +127,7 @@
   function stageCards(){
     return '<div class="stage-track">'+data.stages.map(function(s){
       const entries=data.events.filter(function(e){return e.stage===s.id;});const done=entries.filter(function(e){return isReviewed(e.id);}).length;
-      return '<a class="stage-card '+(s.id==='juicio'?'active':'')+'" href="#etapa/'+s.id+'"><div class="stage-card-top"><span class="stage-marker">'+ico(s.id==='juicio'?'hearing':'layers')+'</span><span class="stage-count">'+entries.length+' actuaciones</span></div><h3>'+esc(s.label)+'</h3><p class="stage-desc">'+esc(s.description)+'</p><div class="stage-progress"><span style="width:'+(entries.length?done/entries.length*100:0)+'%"></span></div><span class="stage-review">'+done+' de '+entries.length+' revisadas</span></a>';
+      return '<a class="stage-card '+(s.id==='juicio'?'active':'')+'" href="#etapa/'+s.id+'"><div class="stage-card-top"><span class="stage-marker">'+ico(s.id==='juicio'?'hearing':'layers')+'</span><span class="stage-count">'+entries.length+' actuaciones</span></div><h3>'+esc(s.label)+'</h3><p class="stage-desc">'+esc(s.description)+'</p><progress class="stage-progress" aria-hidden="true" value="'+done+'" max="'+Math.max(entries.length,1)+'"></progress><span class="stage-review">'+done+' de '+entries.length+' revisadas</span></a>';
     }).join('')+'</div>';
   }
   function overview(){
@@ -205,7 +205,6 @@
     const views={resumen:overview,etapa:stagePage,cronologia:timelinePage,documentos:recordsPage,audiencia:hearingPage,notas:notesPage,buscar:searchPage};
     $('contenido').innerHTML=(views[state.page]||overview)();
     document.body.classList.toggle('focus-mode',state.focus&&state.page==='audiencia');
-    document.documentElement.style.setProperty('--reading-size',state.font+'px');
     $('app-footer').textContent=data.case.isDemo?'Expediente Visual · Demostración con información ficticia · No contiene documentos originales':'Expediente Visual · Datos en este navegador · Exporta una copia para conservar tu trabajo';
     if(state.page==='buscar')updateSearch();
   }
@@ -245,16 +244,17 @@
     if(modalReturn&&modalReturn.isConnected)modalReturn.focus();else $('contenido').focus();
   }
   function exportDialog(){
-    showModal('Llévate tu expediente','<p>La copia incluye las actuaciones, el guion, tus notas y las marcas de revisión.</p><div class="export-options"><button class="export-option" data-action="export-html" type="button">'+ico('file')+'<span><strong>HTML para abrir en el navegador</strong><span>Un archivo autónomo con toda la vista interactiva.</span></span></button><button class="export-option" data-action="export-json" type="button">'+ico('download')+'<span><strong>Copia de datos</strong><span>Archivo JSON para importar el expediente de nuevo.</span></span></button></div><p class="notice-inline">Las notas del navegador no se transfieren solas. Exporta una copia después de tus cambios.</p>');
+    showModal('Llévate tu expediente','<p>La copia incluye las actuaciones, el guion, tus notas y las marcas de revisión.</p><div class="export-options"><button class="export-option" data-action="export-html" type="button">'+ico('file')+'<span><strong>Descargar HTML</strong><span>Copia navegable del expediente.</span></span></button><a class="export-option" href="styles.css" target="_blank" rel="noopener">'+ico('file')+'<span><strong>Abrir styles.css</strong><span>Usa Guardar como en la nueva pestaña y coloca el CSS junto al HTML.</span></span></a><button class="export-option" data-action="export-json" type="button">'+ico('download')+'<span><strong>Copia de datos</strong><span>Archivo JSON para importar el expediente de nuevo.</span></span></button></div><p class="notice-inline">Las notas del navegador no se transfieren solas. Exporta una copia después de tus cambios.</p>');
   }
   function manageDialog(){
     showModal('Gestionar expediente','<p>Expediente abierto: <strong>'+esc(data.case.id)+' · '+esc(data.case.title)+'</strong>.</p><div class="export-options"><button type="button" class="export-option" data-action="choose-import">'+ico('file')+'<span><strong>Importar una copia</strong><span>Selecciona un archivo JSON exportado por esta aplicación.</span></span></button><button type="button" class="export-option" data-action="export">'+ico('download')+'<span><strong>Exportar mi avance</strong><span>Conserva los datos y las notas antes de cambiar de expediente.</span></span></button><button type="button" class="export-option" data-action="new-case">'+ico('plus')+'<span><strong>Comenzar un expediente vacío</strong><span>Registra los datos del caso y agrega sus actuaciones.</span></span></button></div><p class="notice-inline">Esta versión permite registrar textos e importar copias estructuradas. La extracción automática de PDF y la consulta con IA aún no están conectadas.</p>');
   }
   function download(content,name,type){const blob=new Blob([content],{type:type||'text/plain;charset=utf-8'});const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);}
   function safeJSON(value){return JSON.stringify(value).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');}
-  function portable(){
+  function exportHTML(){
     persist();
     const copy=document.documentElement.cloneNode(true);
+    copy.removeAttribute('data-reading-size');
     copy.querySelector('#case-data').textContent=safeJSON(data);
     copy.querySelector('#contenido').innerHTML='';
     copy.querySelector('#main-nav').innerHTML='';
@@ -273,7 +273,7 @@
     copy.querySelector('#toast').className='toast';
     copy.querySelector('#toast').textContent='';
     download('<!doctype html>\n'+copy.outerHTML,'Expediente_'+data.case.id+'.html','text/html;charset=utf-8');
-    closeModal();toast('Copia HTML preparada con tus datos y notas.');
+    toast('Copia HTML preparada. Guarda styles.css junto al HTML.');
   }
   function inputField(label,name,value,type,required){return '<label class="field"><span class="field-label">'+esc(label)+'</span><input class="field-control" name="'+name+'" type="'+(type||'text')+'" value="'+esc(value||'')+'"'+(required?' required':'')+'></label>';}
   function addDialog(stageId){
@@ -300,11 +300,11 @@
     else if(a==='hearing')navigate('audiencia');
     else if(a==='hearing-tab'){state.hearing=id;if(state.page==='audiencia')render();else navigate('audiencia');}
     else if(a==='focus'){state.focus=!state.focus;render();}
-    else if(a==='font-up'||a==='font-down'){state.font=Math.min(28,Math.max(16,state.font+(a==='font-up'?2:-2)));document.documentElement.style.setProperty('--reading-size',state.font+'px');}
+    else if(a==='font-up'||a==='font-down'){state.font=Math.min(28,Math.max(16,state.font+(a==='font-up'?2:-2)));document.documentElement.dataset.readingSize=state.font;}
     else if(a==='print')window.print();
     else if(a==='manage')manageDialog();
     else if(a==='export')exportDialog();
-    else if(a==='export-html')portable();
+    else if(a==='export-html')exportHTML();
     else if(a==='export-json'){persist();download(JSON.stringify(data,null,2),'Expediente_'+data.case.id+'.json','application/json;charset=utf-8');closeModal();toast('Copia de datos preparada.');}
     else if(a==='choose-import'){$('import-file').value='';$('import-file').click();}
     else if(a==='confirm-import'&&pendingImport){const value=pendingImport;acceptImported(value);}

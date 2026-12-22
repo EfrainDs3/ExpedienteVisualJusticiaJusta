@@ -21,9 +21,16 @@ bad=clone();bad.hearing[0].eventIds=['NO-EXISTE'];assert.throws(()=>validate(bad
 bad=clone();bad.case.id='"><img';assert.throws(()=>validate(bad),/identificador/);
 const html=fs.readFileSync(new URL('./dist/index.html',import.meta.url),'utf8');
 assert(!/<script[^>]+src\s*=/i.test(html));
-assert(!/<link[^>]+(?:href|rel)\s*=/i.test(html));
+assert(!/<style\b|<[^>]+\sstyle\s*=/i.test(html));
+assert.deepEqual(html.match(/<link\b[^>]*>/gi), ['<link rel="stylesheet" href="styles.css">']);
+const logo = fs.readFileSync(new URL('./src/logo-justicia-justa.png', import.meta.url));
+assert(html.includes(`src="data:image/png;base64,${logo.toString('base64')}"`));
+const css = fs.readFileSync(new URL('./dist/styles.css', import.meta.url), 'utf8');
+const sourceCSS = ['style.css', 'overrides.css'].map(name =>
+  fs.readFileSync(new URL(`./src/${name}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n'));
+assert.equal(css.replace(/\r\n/g, '\n'), sourceCSS.join('\n'));
 const match=html.match(/<script id="case-data" type="application\/json">([\s\S]*?)<\/script>/);
 assert(match);
 assert.equal(validate(JSON.parse(match[1])).events.length,16);
 assert(!html.includes('__APP_SCRIPT__'));
-console.log('Comprobaciones correctas: estructura, relaciones, fechas, notas, datos incrustados y ausencia de dependencias externas.');
+console.log('Comprobaciones correctas: estructura, relaciones, fechas, notas, datos incrustados y estilos en un archivo local.');

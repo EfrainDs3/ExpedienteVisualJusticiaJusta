@@ -1,5 +1,6 @@
-"""Build the dependency-free, portable HTML from the source files."""
+"""Build the offline HTML and its local stylesheet from the source files."""
 from pathlib import Path
+from base64 import b64encode
 import json
 
 root = Path(__file__).resolve().parent
@@ -21,10 +22,12 @@ serialized = serialized.replace("<", r"\u003c").replace(">", r"\u003e").replace(
 html = (src / "shell.html").read_text(encoding="utf-8")
 css = (src / "style.css").read_text(encoding="utf-8") + "\n" + (src / "overrides.css").read_text(encoding="utf-8")
 script = (src / "app.js").read_text(encoding="utf-8")
+logo = "data:image/png;base64," + b64encode((src / "logo-justicia-justa.png").read_bytes()).decode("ascii")
 assert "</script" not in script.lower()
-html = html.replace("__STYLES__", css).replace("__CASE_DATA__", serialized).replace("__APP_SCRIPT__", script)
-assert "__STYLES__" not in html and "__CASE_DATA__" not in html and "__APP_SCRIPT__" not in html
+html = html.replace("__BRAND_LOGO__", logo).replace("__CASE_DATA__", serialized).replace("__APP_SCRIPT__", script)
+assert "__BRAND_LOGO__" not in html and "__CASE_DATA__" not in html and "__APP_SCRIPT__" not in html
 out = root / "dist" / "index.html"
 out.parent.mkdir(exist_ok=True)
+out.with_name("styles.css").write_text(css, encoding="utf-8")
 out.write_text(html, encoding="utf-8")
 print(json.dumps({"file": str(out), "bytes": out.stat().st_size, "events": len(data["events"]), "hearing_blocks": len(data["hearing"])}, ensure_ascii=False))
