@@ -1,0 +1,953 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Expediente visual por etapas, lectura de actuaciones y preparación de audiencia.">
+  <meta name="theme-color" content="#18352f">
+  <title>Expediente Visual · Guía de audiencia</title>
+  <style>:root {
+  color-scheme: light;
+  --bg: #f5f7f6;
+  --paper: #fff;
+  --ink: #172d2a;
+  --muted: #61736c;
+  --line: #dfe7e2;
+  --green: #32725c;
+  --green-dark: #18352f;
+  --green-pale: #edf5f0;
+  --amber: #94621b;
+  --amber-pale: #fff6df;
+  --blue: #356277;
+  --blue-pale: #edf4f8;
+  --rail-width: 250px;
+  --reading-size: 18px;
+  --radius: 14px;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 16px;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 95px; }
+body { margin: 0; min-width: 320px; font-size: 1rem; line-height: 1.55; background: var(--bg); }
+button, input, select, textarea { font: inherit; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a { touch-action: manipulation; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .48; }
+button, input, select, textarea { color: inherit; }
+a { color: var(--green); text-underline-offset: 3px; }
+button { background: none; border: 0; }
+svg { flex-shrink: 0; width: 20px; height: 20px; vertical-align: middle; }
+img { max-width: 100%; }
+h1, h2, h3, h4, p { margin-top: 0; }
+h1, h2, h3, h4 { color: var(--ink); }
+h1, h2 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; }
+h1 { font-size: clamp(1.9rem, 3vw, 2.7rem); line-height: 1.18; letter-spacing: -.035em; }
+h2 { font-size: 1.45rem; line-height: 1.3; letter-spacing: -.02em; }
+h3 { font-size: 1.06rem; line-height: 1.4; }
+p { margin-bottom: 1rem; }
+ul, ol { padding-left: 1.4rem; }
+li + li { margin-top: .45rem; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid #79a991; outline-offset: 4px; }
+::selection { background: #d4e9dc; color: #133d2d; }
+.screen-reader-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; clip: rect(0,0,0,0); white-space: nowrap; overflow: hidden; border: 0; }
+.print-only { display: none; }
+.muted { color: var(--muted); }
+.app-shell { min-height: 100vh; }
+.sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: var(--rail-width); display: flex; flex-direction: column; padding: 30px 20px 22px; background: var(--green-dark); color: #f3f7f4; overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 12px; padding: 0 8px 30px; text-decoration: none; color: inherit; }
+.brand-mark { width: 38px; height: 42px; display: grid; place-items: center; border: 1px solid #698778; border-radius: 9px; color: #d9e9dc; }
+.brand-mark svg { width: 24px; height: 24px; }
+.brand-name { display: block; font: 500 1.15rem/1.25 Georgia, serif; letter-spacing: -.02em; color: #fff; }
+.brand-sub { display: block; font-size: .76rem; color: #c0d0c7; margin-top: 4px; letter-spacing: .03em; }
+.nav-label { margin: 24px 12px 9px; color: #b2c6ba; font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; }
+.nav-link { display: flex; align-items: center; gap: 12px; width: 100%; margin: 4px 0; padding: 11px 12px; border-radius: 9px; text-align: left; color: #d6e3db; font-size: .92rem; text-decoration: none; transition: background .15s, color .15s; }
+.nav-link:hover { background: #25473e; color: #fff; }
+.nav-link[aria-current="page"], .nav-link.active { background: #e4eee5; color: #173f2e; font-weight: 650; }
+.nav-icon { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; opacity: .9; }
+.nav-icon svg { width: 19px; height: 19px; }
+.nav-count { margin-left: auto; font-size: .78rem; min-width: 23px; padding: 0 6px; border-radius: 5px; background: #ffffff12; text-align: center; }
+.nav-link[aria-current="page"] .nav-count, .nav-link.active .nav-count { background: #bfd5c5; }
+.sidebar-footer { margin-top: auto; padding-top: 24px; }
+.sidebar-note { margin: 16px 8px 0; border-top: 1px solid #ffffff22; padding-top: 17px; font-size: .8rem; line-height: 1.6; color: #c2d0c8; }
+.sidebar-note strong { color: #f1f5f0; font-weight: 550; }
+.main { margin-left: var(--rail-width); min-height: 100vh; }
+.topbar { min-height: 78px; padding: 18px 38px; display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #fffffff2; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; backdrop-filter: blur(14px); }
+.breadcrumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; font-size: .875rem; color: var(--muted); }
+.breadcrumbs strong { font-weight: 550; color: var(--ink); }
+.top-actions, .heading-actions, .event-actions, .dialog-actions, .font-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 40px; min-height: 40px; padding: 9px; border: 1px solid transparent; border-radius: 8px; color: var(--muted); }
+.icon-button:hover { background: var(--green-pale); color: var(--green); border-color: var(--line); }
+.button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font-weight: 550; font-size: .875rem; line-height: 1.4; text-decoration: none; transition: background .15s, border-color .15s; }
+.button:hover { background: #f0f5f1; border-color: #b9cdc0; }
+.button.primary { background: var(--green); border-color: var(--green); color: #fff; }
+.button.primary:hover { background: #265d49; border-color: #265d49; }
+.button.secondary { background: transparent; }
+.button.small { padding: 6px 11px; min-height: 35px; font-size: .875rem; }
+.button svg { width: 17px; height: 17px; }
+.mobile-menu-button { display: none; }
+.page { max-width: 1460px; margin: 0 auto; padding: 32px 38px 48px; }
+.eyebrow { font-size: .76rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 650; color: var(--green); margin-bottom: 9px; }
+.page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 22px; margin-bottom: 27px; }
+.page-heading h1 { margin-bottom: 10px; }
+.page-heading p { max-width: 720px; margin: 0; color: var(--muted); }
+.heading-actions { flex-shrink: 0; padding-top: 5px; }
+.demo-pill { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #d3e3d6; background: #f0f6f1; color: #46634e; border-radius: 5px; padding: 3px 8px; font-size: .75rem; line-height: 1.5; font-weight: 600; white-space: nowrap; }
+.tag { display: inline-flex; align-items: center; gap: 5px; border-radius: 5px; padding: 3px 8px; background: #f0f3f1; color: #4d665a; font-size: .78rem; line-height: 1.5; font-weight: 550; }
+.tag.amber { background: var(--amber-pale); color: #805511; }
+.tag.green { background: var(--green-pale); color: #286348; }
+.tag.blue { background: var(--blue-pale); color: var(--blue); }
+.hero { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(250px, 1fr); border: 1px solid #d9e5dd; border-radius: var(--radius); background: #fff; overflow: hidden; margin-bottom: 24px; }
+.hero-copy { padding: 30px 32px; }
+.hero-kicker { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 14px; color: var(--green); font-size: .875rem; }
+.hero-title { font-size: clamp(1.65rem, 2.5vw, 2.2rem); line-height: 1.22; margin-bottom: 13px; font-family: Georgia, serif; letter-spacing: -.025em; }
+.hero-copy > p { color: var(--muted); max-width: 760px; }
+.hero-aside { background: #f0f5f1; border-left: 1px solid var(--line); padding: 28px; display: flex; flex-direction: column; justify-content: center; }
+.hero-aside h3 { font-family: Georgia, serif; font-size: 1.2rem; margin-bottom: 12px; }
+.hero-aside p:last-child, .hero-copy p:last-child { margin-bottom: 0; }
+.hero-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 17px 24px; margin-top: 25px; }
+.hero-fact { display: flex; flex-direction: column; gap: 3px; font-size: .9rem; }
+.hero-fact > span:first-child { color: var(--muted); font-size: .8rem; }
+.hero-fact strong { font-weight: 600; }
+.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 24px 0 30px; }
+.stat { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 19px 20px; }
+.stat-icon { position: absolute; right: 18px; top: 18px; width: 34px; height: 34px; display: grid; place-items: center; color: var(--green); border-radius: 9px; background: var(--green-pale); }
+.stat-icon svg { width: 18px; height: 18px; }
+.stat-label { font-size: .875rem; color: var(--muted); padding-right: 34px; }
+.stat-value { font: 500 2rem/1.2 Georgia, serif; display: block; margin: 10px 0 7px; }
+.stat-note { font-size: .8rem; color: var(--muted); }
+.section-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin: 28px 0 16px; }
+.section-heading h2, .section-heading h3 { margin: 0; }
+.section-heading p { margin: 5px 0 0; color: var(--muted); font-size: .9rem; }
+.grid-two { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.panel + .panel { margin-top: 20px; }
+.panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+.panel-header h2, .panel-header h3 { margin: 0; }
+.panel-body { padding: 23px 24px; }
+.panel-body > :last-child { margin-bottom: 0; }
+.stage-track { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0 0 26px; }
+.stage-card { display: flex; flex-direction: column; align-items: flex-start; text-align: left; position: relative; padding: 19px 18px 17px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); transition: border-color .18s, background .18s; }
+.stage-card:hover { border-color: #8cae9a; background: #fafffb; }
+.stage-card.active { background: var(--green-pale); border-color: #6a947d; box-shadow: inset 0 3px 0 #32725c; }
+.stage-card h3 { margin: 13px 0 6px; }
+.stage-marker { display: inline-flex; align-items: center; justify-content: center; width: 29px; height: 29px; border: 1px solid #c1d5c8; border-radius: 50%; color: var(--green); font-size: .875rem; font-weight: 650; }
+.stage-card.active .stage-marker { background: var(--green); color: #fff; border-color: var(--green); }
+.stage-count { color: var(--muted); font-size: .8rem; margin-top: 3px; }
+.stage-desc { color: var(--muted); font-size: .875rem; margin: 6px 0 13px; }
+.stage-progress { height: 3px; background: #e6ede7; width: 100%; margin-top: auto; border-radius: 6px; }
+.stage-progress span { display: block; height: 100%; background: #80a68b; border-radius: inherit; }
+.mini-event { display: flex; gap: 13px; padding: 15px 0; border-bottom: 1px solid #edf1ed; }
+.mini-event:first-child { padding-top: 0; }
+.mini-event:last-child { border-bottom: 0; padding-bottom: 0; }
+.event-date { font-size: .8rem; color: var(--muted); white-space: nowrap; }
+.event-dot { flex-shrink: 0; width: 8px; height: 8px; margin-top: 8px; border-radius: 50%; background: #7b9e85; }
+.event-title { font-weight: 600; font-size: 1rem; color: var(--ink); margin: 0 0 6px; line-height: 1.4; }
+.event-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 13px; color: var(--muted); font-size: .8rem; }
+.event-meta svg { width: 15px; height: 15px; margin-right: 4px; }
+.event-summary { color: var(--muted); margin: 12px 0 15px; font-size: .9375rem; }
+.event-actions { margin-top: 15px; }
+.event-card { padding: 23px 25px; background: #fff; border: 1px solid var(--line); border-radius: 11px; }
+.event-card:hover { border-color: #b7cbbf; }
+.event-list { display: grid; gap: 14px; }
+.timeline { margin: 24px 0; }
+.timeline-item { display: grid; grid-template-columns: 90px 25px minmax(0, 1fr); gap: 13px; position: relative; }
+.timeline-date { padding-top: 17px; color: var(--muted); font-size: .8rem; text-align: right; }
+.timeline-date strong { display: block; font-weight: 550; color: #40584b; }
+.timeline-line { position: relative; display: flex; justify-content: center; }
+.timeline-line::before { content: ""; position: absolute; width: 1px; top: 24px; bottom: -24px; background: #d0dfd4; }
+.timeline-line::after { content: ""; position: relative; display: block; margin-top: 23px; width: 9px; height: 9px; background: #6a947d; border-radius: 50%; box-shadow: 0 0 0 4px var(--bg); }
+.timeline-item:last-child .timeline-line::before { bottom: auto; height: 0; }
+.timeline-body { padding-bottom: 18px; min-width: 0; }
+.timeline.compact .timeline-item { grid-template-columns: 65px 17px minmax(0, 1fr); gap: 10px; }
+.timeline.compact .timeline-date { padding-top: 0; }
+.timeline.compact .timeline-line::before { top: 7px; bottom: -7px; }
+.timeline.compact .timeline-line::after { margin-top: 7px; width: 7px; height: 7px; }
+.timeline.compact .timeline-body { padding-bottom: 23px; }
+.search-bar { display: flex; align-items: center; gap: 11px; background: #fff; border: 1px solid #ccdcd1; border-radius: 10px; padding: 9px 14px; }
+.search-bar:focus-within { border-color: var(--green); box-shadow: 0 0 0 3px #32725c10; }
+.search-bar > svg { color: #7e9585; }
+.search-input { width: 100%; min-width: 0; padding: 7px 0; border: 0; background: none; outline: 0; color: var(--ink); }
+.search-input::placeholder { color: #778b7e; }
+.search-input:focus-visible { outline: none; }
+.topbar .search-bar { width: 300px; padding: 3px 11px; background: #f8faf8; }
+.topbar .search-input { font-size: .875rem; }
+.search-suggestions, .filters { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
+.search-suggestions { margin: 12px 0 22px; font-size: .875rem; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: #fff; border: 1px solid var(--line); border-radius: 30px; font-size: .875rem; color: #4e6a59; text-decoration: none; }
+.chip:hover, .chip.active, .chip[aria-pressed="true"] { background: #e5f0e8; border-color: #b0c8b8; color: #22563d; }
+.filters { margin: 20px 0 24px; align-items: flex-end; }
+.field { display: flex; flex-direction: column; gap: 7px; min-width: 170px; }
+.field-label { color: #4a6255; font-size: .875rem; font-weight: 550; }
+.field-control { width: 100%; min-height: 43px; border: 1px solid #cfdbd3; padding: 10px 12px; border-radius: 7px; background: #fff; line-height: 1.4; }
+select.field-control { appearance: none; padding-right: 35px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' viewBox='0 0 16 16'%3E%3Cpath d='m4 6 4 4 4-4' stroke='%235c7664' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 11px center; }
+.records-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.record-card { display: flex; flex-direction: column; padding: 23px; background: #fff; border: 1px solid var(--line); border-radius: 11px; text-align: left; }
+.record-card:hover { border-color: #a5bfae; }
+.record-icon { width: 39px; height: 42px; display: grid; place-items: center; color: var(--green); background: #f0f5f1; border-radius: 8px; margin-bottom: 14px; }
+.record-info { flex: 1; min-width: 0; }
+.record-info h3 { margin-bottom: 9px; }
+.record-info p { font-size: .9375rem; color: var(--muted); }
+.record-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; border-top: 1px solid #edf1ed; padding-top: 15px; margin-top: 14px; font-size: .8rem; color: var(--muted); }
+.empty-state { padding: 52px 24px; text-align: center; color: var(--muted); border: 1px dashed #c9d8cd; border-radius: 12px; background: #ffffff90; }
+.empty-state > svg { width: 34px; height: 34px; color: #7d9a87; margin-bottom: 13px; }
+.empty-state h3 { margin-bottom: 7px; }
+.empty-state p { max-width: 520px; margin: 0 auto 18px; }
+.callout { border: 1px solid #d9e6dc; border-left: 3px solid #679476; border-radius: 8px; background: #f2f7f3; padding: 18px 20px; color: #3c5948; }
+.callout.amber { border-color: #eadab4; border-left-color: #c89840; background: #fff9e9; color: #735320; }
+.callout-title { display: flex; align-items: center; gap: 9px; font-weight: 650; margin-bottom: 6px; }
+.callout p { font-size: .9375rem; }
+.callout p:last-child { margin-bottom: 0; }
+.list-plain { list-style: none; padding: 0; margin: 0; }
+.list-plain li { margin-top: 0; padding: 12px 0; border-bottom: 1px solid #edf1ed; }
+.list-plain li:last-child { border-bottom: 0; }
+.person-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.person-row + .person-row { border-top: 1px solid #edf1ed; }
+.person-row p { margin: 0; font-size: .875rem; color: var(--muted); }
+.person-row strong { font-size: .9375rem; font-weight: 600; }
+.person-avatar { flex-shrink: 0; display: grid; place-items: center; width: 37px; height: 37px; border-radius: 50%; background: #edf3ee; color: #557260; font-size: .875rem; font-weight: 600; }
+.hearing-layout { display: grid; grid-template-columns: 225px minmax(0, 1fr); gap: 24px; align-items: start; }
+.hearing-tabs { position: sticky; top: 105px; display: flex; flex-direction: column; gap: 7px; }
+.hearing-tab { display: flex; align-items: center; gap: 10px; padding: 14px; border: 1px solid transparent; border-radius: 8px; text-align: left; font-size: .9375rem; color: #557060; }
+.hearing-tab:hover { background: #eaf1eb; }
+.hearing-tab.active, .hearing-tab[aria-selected="true"] { background: #fff; border-color: #c9dbcd; color: #245c41; font-weight: 650; }
+.hearing-content { min-width: 0; }
+.reading-block { border: 1px solid var(--line); border-left: 3px solid #789c84; border-radius: 10px; background: #fff; padding: 26px 30px; margin-bottom: 20px; }
+.reading-block h2 { margin-bottom: 17px; }
+.reading-block p, .reading-block li { font-size: var(--reading-size, 18px); line-height: 1.8; }
+.reading-block > p { font-family: Georgia, "Times New Roman", serif; }
+.reading-label { font-size: .76rem; letter-spacing: .09em; text-transform: uppercase; font-weight: 650; color: #688573; margin-bottom: 13px; }
+.reading-note { padding: 13px 16px; margin: 16px 0; border-radius: 6px; background: #f5f7f3; color: #5a6f5e; font-size: .9rem; }
+.reading-note p { font: inherit; line-height: 1.6; margin: 0; }
+.reading-source { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--line); }
+.question-list { margin-bottom: 0; }
+.question-list li { padding: 7px 0 7px 4px; }
+.notes-area { width: 100%; min-height: 150px; resize: vertical; background: #fdfefc; padding: 14px 16px; border: 1px solid #cbd9cf; border-radius: 8px; line-height: 1.65; }
+.notes-area:focus { border-color: #739a7e; }
+.save-state { display: flex; align-items: center; gap: 6px; font-size: .8rem; color: #607565; margin: 8px 0 0; }
+.status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #7a9b80; }
+.overlay { position: fixed; inset: 0; z-index: 60; background: #0e281f66; opacity: 0; visibility: hidden; transition: opacity .18s, visibility .18s; }
+.overlay.open { opacity: 1; visibility: visible; }
+.drawer { position: fixed; inset: 0 0 0 auto; z-index: 61; width: min(690px, 100vw); background: #fff; display: flex; flex-direction: column; box-shadow: -20px 0 70px #0e281f22; transform: translateX(102%); visibility: hidden; transition: transform .22s ease, visibility .22s; }
+.drawer.open, .overlay.open .drawer { transform: translateX(0); visibility: visible; }
+.drawer-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; padding: 24px 30px 20px; border-bottom: 1px solid var(--line); flex-shrink: 0; }
+.drawer-title { font: 500 1.6rem/1.25 Georgia, serif; letter-spacing: -.02em; margin: 7px 0 0; }
+.drawer-body { padding: 27px 30px; overflow: auto; flex: 1; min-height: 0; overscroll-behavior: contain; }
+.drawer-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 30px; border-top: 1px solid var(--line); background: #fcfdfb; flex-shrink: 0; }
+.detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; padding: 19px; background: #f5f8f4; border-radius: 9px; margin-bottom: 23px; }
+.detail-label { display: block; font-size: .78rem; color: var(--muted); margin-bottom: 4px; }
+.detail-value { font-size: .9rem; font-weight: 550; overflow-wrap: anywhere; }
+.document-text { border: 1px solid #e0e5dc; padding: 25px; border-radius: 7px; background: #fffffc; margin: 20px 0; }
+.document-text p { font-family: Georgia, "Times New Roman", serif; font-size: var(--reading-size, 18px); line-height: 1.9; }
+.document-text p:last-child { margin-bottom: 0; }
+.text-quote { margin: 17px 0; padding: 15px 19px; border-left: 3px solid #b5ceb8; background: #f7faf6; color: #405b47; font: 1.05rem/1.75 Georgia, serif; }
+.related-list { display: flex; flex-direction: column; gap: 8px; }
+.related-list .button { justify-content: flex-start; text-align: left; }
+.modal-overlay { position: fixed; inset: 0; z-index: 80; padding: 24px; background: #0e281f77; display: none; align-items: center; justify-content: center; overflow: auto; }
+.modal-overlay.open { display: flex; }
+.dialog { width: min(600px, 100%); max-height: calc(100dvh - 48px); display: flex; flex-direction: column; background: #fff; border: 1px solid #d6e1d9; border-radius: 15px; box-shadow: 0 20px 80px #17332130; overflow: hidden; }
+.dialog-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 24px 27px 18px; border-bottom: 1px solid var(--line); }
+.dialog-header h2 { margin-bottom: 0; }
+.dialog-body { padding: 24px 27px; overflow-y: auto; }
+.dialog-body .field + .field { margin-top: 18px; }
+.dialog-actions { justify-content: flex-end; padding: 18px 27px; border-top: 1px solid var(--line); background: #fcfdfb; }
+.toast { position: fixed; z-index: 110; bottom: 24px; left: calc(50% + var(--rail-width) / 2); transform: translate(-50%, 20px); max-width: min(540px, calc(100vw - 30px)); padding: 13px 20px; border-radius: 9px; color: #fff; background: #24513d; box-shadow: 0 7px 25px #14312422; opacity: 0; visibility: hidden; transition: opacity .18s, transform .18s; font-size: .9rem; }
+.toast.show { opacity: 1; visibility: visible; transform: translate(-50%, 0); }
+.toast.error { background: #894b3e; }
+.mobile-backdrop { display: none; }
+.font-controls { gap: 4px; }
+.font-controls .button, .font-controls .icon-button { min-width: 37px; }
+.footer-note { margin-top: 33px; padding-top: 17px; border-top: 1px solid var(--line); color: #788a7e; font-size: .8rem; }
+.search-result { padding: 23px 25px; background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 13px; }
+.search-result h3 { margin-bottom: 8px; }
+.search-result p { color: var(--muted); line-height: 1.7; }
+.match, mark { background: #fcf0c4; color: #624c1d; border-radius: 2px; padding: 0 2px; }
+.note-card { padding: 23px; background: #fff; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 16px; }
+.note-card h3 { margin-bottom: 10px; }
+.note-card p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-label { font-size: .76rem; text-transform: uppercase; letter-spacing: .07em; color: #6b7e6d; margin: 0 0 13px; }
+.data-banner { display: flex; align-items: flex-start; gap: 10px; padding: 13px 17px; border: 1px solid #dbe5d8; border-radius: 8px; background: #f2f6ee; font-size: .875rem; color: #5b6e51; margin-bottom: 23px; }
+.data-banner svg { margin-top: 2px; width: 17px; height: 17px; }
+.data-banner p { margin: 0; }
+.pending-item { display: flex; align-items: flex-start; gap: 10px; font-size: .9375rem; padding: 11px 0; color: #586d5d; }
+.pending-item + .pending-item { border-top: 1px solid var(--line); }
+.pending-item svg { width: 17px; height: 17px; color: #a17d3a; margin-top: 3px; }
+.notice-inline { font-size: .875rem; color: #657a67; padding: 12px 0; }
+.text-button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 0; color: var(--green); font-size: .875rem; font-weight: 600; text-align: left; text-decoration: none; }
+.text-button:hover { text-decoration: underline; text-underline-offset: 3px; }
+.table-wrap { max-width: 100%; overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; font-size: .9rem; background: #fff; }
+th { padding: 13px 17px; text-align: left; white-space: nowrap; color: #526a59; background: #f0f5ef; font-weight: 600; border-bottom: 1px solid var(--line); }
+td { padding: 15px 17px; vertical-align: top; border-bottom: 1px solid #e6ede6; }
+tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: #fbfdf9; }
+.app-menu { display: flex; gap: 6px; flex-wrap: wrap; }
+.focus-mode .sidebar, .focus-mode .topbar { display: none; }
+.focus-mode .main { margin-left: 0; }
+.focus-mode .page { max-width: 1120px; }
+.focus-mode .toast { left: 50%; }
+@media (min-width: 1600px) { .page { padding-top: 42px; } }
+@media (max-width: 1280px) {
+  .topbar { padding-left: 28px; padding-right: 28px; }
+  .page { padding-left: 28px; padding-right: 28px; }
+  .hero-copy { padding: 27px; }
+  .hero-aside { padding: 25px; }
+  .hero { grid-template-columns: minmax(0, 1.5fr) minmax(230px, 1fr); }
+  .stage-track { gap: 9px; }
+  .stage-card { padding: 17px 13px; }
+  .stage-card h3 { font-size: .9375rem; }
+  .hearing-layout { grid-template-columns: 185px minmax(0, 1fr); gap: 20px; }
+  .topbar .search-bar { width: 250px; }
+}
+@media (max-width: 1024px) {
+  :root { --rail-width: 220px; }
+  .sidebar { padding: 25px 14px 18px; }
+  .nav-link { gap: 9px; padding: 11px 10px; }
+  .topbar { padding: 15px 22px; gap: 12px; }
+  .page { padding: 26px 22px 38px; }
+  .page-heading { flex-wrap: wrap; }
+  .topbar .search-bar { width: 205px; }
+  .hero { grid-template-columns: 1fr; }
+  .hero-aside { border-left: 0; border-top: 1px solid var(--line); padding: 20px 26px; }
+  .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .grid-two { grid-template-columns: 1fr; }
+  .stage-track { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stage-card { padding: 19px; }
+  .stage-card h3 { font-size: 1rem; }
+  .hearing-layout { grid-template-columns: 1fr; gap: 18px; }
+  .hearing-tabs { position: static; flex-direction: row; overflow-x: auto; flex-wrap: nowrap; gap: 5px; padding-bottom: 6px; }
+  .hearing-tab { white-space: nowrap; padding: 11px 13px; }
+  .records-grid { gap: 12px; }
+  .record-card { padding: 20px; }
+}
+@media (max-width: 768px) {
+  :root { --rail-width: 0px; }
+  html { scroll-padding-top: 75px; }
+  .sidebar { width: 265px; transform: translateX(-101%); transition: transform .2s ease; z-index: 50; padding: 26px 18px; }
+  .sidebar.open, .sidebar.is-open, body.menu-open .sidebar { transform: translateX(0); }
+  .mobile-backdrop { position: fixed; inset: 0; z-index: 45; background: #11251b77; }
+  .mobile-backdrop.open { display: block; }
+  .main { margin-left: 0; }
+  .mobile-menu-button { display: inline-flex; flex-shrink: 0; }
+  .topbar { min-height: 67px; padding: 11px 17px; gap: 10px; }
+  .topbar .breadcrumbs { flex: 1; font-size: .8rem; gap: 6px; }
+  .topbar .search-bar { display: none; }
+  .top-actions { gap: 3px; flex-wrap: nowrap; }
+  .top-actions .button { padding-left: 10px; padding-right: 10px; }
+  .page { padding: 24px 19px 34px; }
+  .page-heading { gap: 14px; margin-bottom: 22px; }
+  .page-heading h1 { font-size: 2rem; }
+  .page-heading p { font-size: .9375rem; }
+  .heading-actions { padding-top: 0; }
+  .hero-copy { padding: 23px; }
+  .hero-aside { padding: 21px 23px; }
+  .hero-facts { gap: 16px; }
+  .stats-grid { margin-top: 18px; margin-bottom: 24px; }
+  .stat { padding: 17px; }
+  .stat-icon { right: 14px; top: 15px; }
+  .panel-header, .panel-body { padding: 20px; }
+  .stage-track { margin-bottom: 22px; }
+  .stage-card { padding: 17px; }
+  .records-grid { grid-template-columns: 1fr; }
+  .timeline-item { grid-template-columns: 65px 15px minmax(0, 1fr); gap: 9px; }
+  .timeline-date { font-size: .76rem; }
+  .event-card { padding: 20px; }
+  .drawer { width: min(630px, 100vw); }
+  .drawer-header { padding: 21px 22px 17px; }
+  .drawer-body { padding: 23px 22px; }
+  .drawer-footer { padding: 15px 22px; }
+  .drawer-title { font-size: 1.45rem; }
+  .document-text { padding: 21px; }
+  .reading-block { padding: 23px; }
+  .toast { left: 50%; bottom: 18px; }
+  .dialog-header, .dialog-body { padding-left: 22px; padding-right: 22px; }
+  .dialog-actions { padding-left: 22px; padding-right: 22px; }
+  .filters .field { flex: 1; min-width: 145px; }
+}
+@media (max-width: 420px) {
+  .page { padding: 21px 15px 30px; }
+  .topbar { padding-left: 11px; padding-right: 11px; }
+  .topbar .demo-pill { display: none; }
+  .page-heading h1 { font-size: 1.85rem; }
+  .hero-copy, .hero-aside { padding: 20px; }
+  .hero-title { font-size: 1.65rem; }
+  .hero-facts { grid-template-columns: 1fr 1fr; gap: 14px 12px; }
+  .stat { padding: 15px; }
+  .stat-icon { display: none; }
+  .stat-label { padding-right: 0; font-size: .82rem; }
+  .stat-value { font-size: 1.8rem; }
+  .stage-card { padding: 15px 13px; }
+  .stage-card h3 { font-size: .9rem; }
+  .stage-desc { font-size: .8rem; }
+  .panel-header, .panel-body { padding: 18px; }
+  .timeline-item { grid-template-columns: 12px minmax(0, 1fr); gap: 9px; }
+  .timeline-date { grid-column: 2; text-align: left; padding: 0 0 7px; }
+  .timeline-line { grid-column: 1; grid-row: auto / span 2; }
+  .timeline-body { grid-column: 2; }
+  .timeline-line::after { margin-top: 5px; }
+  .timeline-line::before { top: 5px; bottom: -10px; }
+  .timeline.compact .timeline-item { grid-template-columns: 50px 13px minmax(0, 1fr); }
+  .timeline.compact .timeline-date { grid-column: 1; }
+  .timeline.compact .timeline-line { grid-column: 2; grid-row: auto; }
+  .timeline.compact .timeline-body { grid-column: 3; }
+  .event-card, .search-result { padding: 17px; }
+  .event-meta { gap: 5px 9px; }
+  .reading-block { padding: 21px 18px; }
+  .drawer-header { padding: 20px 18px 16px; }
+  .drawer-body { padding: 20px 18px; }
+  .drawer-footer { padding: 13px 18px; }
+  .drawer-footer .button { font-size: .8rem; padding: 8px 11px; }
+  .detail-grid { padding: 16px; gap: 15px; }
+  .document-text { padding: 18px; }
+  .modal-overlay { padding: 13px; }
+  .dialog { max-height: calc(100dvh - 26px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}
+@media print {
+  :root { --rail-width: 0px; --reading-size: 12pt; }
+  body { background: #fff; color: #000; font-size: 11pt; }
+  .sidebar, .topbar, .mobile-backdrop, .toast, .heading-actions, .event-actions, .filters, .font-controls, .hearing-tabs, .button, .icon-button, .text-button, .app-menu, .modal-overlay, .drawer-footer { display: none !important; }
+  .main { margin: 0; }
+  .page { max-width: none; padding: 0; }
+  .page-heading h1 { font-size: 23pt; }
+  .hero, .panel, .event-card, .record-card, .reading-block, .document-text, .search-result { box-shadow: none; border-color: #b8c1b8; background: #fff; break-inside: avoid; }
+  .hero { grid-template-columns: 1fr; }
+  .hero-aside { border-left: 0; }
+  .hero-copy, .hero-aside, .panel-header, .panel-body { padding: 14pt; }
+  .stats-grid { grid-template-columns: repeat(4, 1fr); gap: 8pt; }
+  .grid-two, .hearing-layout, .records-grid { display: block; }
+  .record-card { margin-bottom: 12pt; }
+  .notes-area { min-height: 100pt; }
+  .print-only { display: block; }
+  .overlay { display: none; }
+  .drawer { display: none; }
+  .overlay.open { display: block; position: static; inset: auto; background: transparent; opacity: 1; visibility: visible; }
+  .drawer.open, .overlay.open .drawer { display: block; position: static; inset: auto; width: 100%; max-height: none; transform: none; box-shadow: none; visibility: visible; }
+  body:has(.drawer.open) .main, body:has(.overlay.open .drawer) .main { display: none !important; }
+  .drawer-header, .drawer-body { padding: 14pt 0; overflow: visible; }
+  .drawer-title { font-size: 21pt; }
+  a { color: #183b29; }
+  .footer-note { margin-top: 16pt; }
+  @page { margin: 17mm; }
+}
+
+/* Component alignment for the portable edition. */
+.skip-link { position:fixed;top:10px;left:10px;z-index:200;padding:12px 20px;background:#fff;transform:translateY(-160%); }
+.skip-link:focus { transform:translateY(0); }
+.sidebar-case { padding:16px 12px;margin:0 2px 18px;border:1px solid #ffffff20;border-radius:8px;background:#ffffff05;display:flex;flex-direction:column;gap:5px;font-size:.875rem; }
+.sidebar-case-label { font-size:.72rem;letter-spacing:.08em;color:#b6cabf; }
+.sidebar-case strong { font-size:.95rem;color:#eef6f0; }
+.sidebar-case>span:last-child { color:#bdd0c5; }
+.sidebar-footer { padding-top:8px; }
+.sidebar-footer>p { margin:9px 8px;font-size:.8rem;line-height:1.6;color:#b4c9bd; }
+.sidebar-note { display:flex;align-items:center;gap:9px; }
+.sidebar-data-button { color:#f1f5f2;border:1px solid #ffffff30;border-radius:7px;padding:9px 12px;margin:10px 8px 0;text-align:left;font-size:.875rem; }
+.sidebar-data-button:hover { background:#ffffff12; }
+.topbar-leading { display:flex;align-items:center;gap:12px;min-width:0; }
+.top-search { display:flex;align-items:center;gap:10px;background:#f6f8f7;border:1px solid var(--line);padding:9px 12px;border-radius:8px;color:var(--muted);font-size:.875rem; }
+.top-search kbd { border:1px solid #d9e3dd;background:#fff;border-radius:3px;padding:0 6px;margin-left:18px;color:#7b8d82; }
+.top-actions { flex-wrap:nowrap; }
+.hero .demo-pill { margin-bottom:16px; }
+.hero-aside>p { font:1.3rem/1.5 Georgia,serif;color:#294a3f; }
+.hero-kicker { font-size:.75rem;letter-spacing:.1em;font-weight:600; }
+.hero-link { display:flex;align-items:center;justify-content:space-between;gap:16px;text-decoration:none;font-size:.9rem;font-weight:600;padding-top:18px;margin-top:6px;border-top:1px solid #d1dfd5; }
+.hero-facts { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.stat-label,.stat-note { display:block; }
+.text-link { color:var(--green);font-size:.875rem;font-weight:600;text-decoration:none; }
+.text-link:hover { text-decoration:underline; }
+.grid-two>.panel+.panel { margin-top:0; }
+.stage-card { text-decoration:none; }
+.stage-card-top { display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%; }
+.stage-review { font-size:.75rem;color:var(--muted);margin-top:8px; }
+.stage-marker { width:32px;height:32px; }
+.stage-marker svg { width:17px;height:17px; }
+.stage-pills,.tags-row { display:flex;gap:8px;flex-wrap:wrap;margin:18px 0; }
+.chip.selected { background:var(--green);color:#fff;border-color:var(--green); }
+.event-card { display:grid;grid-template-columns:75px minmax(0,1fr) auto;gap:22px;align-items:start; }
+.event-date strong,.event-date span { display:block; }
+.event-date strong { color:var(--ink);font-weight:600; }
+.event-date { font-size:.875rem; }
+.event-main { flex:1;min-width:0; }
+.event-meta { font-size:.875rem;gap:5px 9px; }
+.event-actions { margin-top:0;display:flex;flex-direction:column;align-items:flex-end;flex-shrink:0; }
+.event-title { margin-top:5px; }
+.event-title .text-button,.record-card h3 .text-button,.timeline-body h3 .text-button,.search-result h3 .text-button { font:inherit;color:var(--ink);padding:0; }
+.mini-event { gap:16px;align-items:flex-start; }
+.mini-event .event-date { min-width:58px; }
+.mini-event .event-actions .tag { display:none; }
+.mini-event .event-meta { font-size:.8rem; }
+.mini-event .event-meta>span:nth-child(n+2) { display:none; }
+.panel-body.event-list { gap:0; }
+.timeline-line>.event-dot { display:none; }
+.timeline-body { background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 22px;margin-bottom:18px; }
+.timeline-body>h3 { margin:12px 0 9px; }
+.timeline-body>p { color:var(--muted); }
+.record-top { display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px; }
+.record-top>.record-icon { width:35px;height:38px; }
+.record-info .eyebrow { display:block;font-size:.72rem; }
+.record-info h3 { margin-bottom:10px; }
+.record-info>p { color:var(--muted);font-size:.94rem; }
+.record-footer { display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:.875rem;color:var(--muted); }
+.filter-count { margin-left:auto;font-size:.875rem;color:var(--muted); }
+.hearing-side-note { display:flex;gap:10px;padding:18px 14px;color:var(--muted);font-size:.875rem;border-top:1px solid var(--line);margin-top:18px; }
+.hearing-side-note p { margin:0; }
+.hearing-support { grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:22px; }
+.reading-source { display:flex;flex-wrap:nowrap;align-items:flex-start;text-align:left;margin:0;padding:13px 0;border-top:none;width:100%;color:var(--ink); }
+.reading-source+.reading-source { border-top:1px solid var(--line); }
+.reading-source>svg { margin-top:3px;color:var(--green); }
+.reading-source>span { display:flex;flex-direction:column;gap:5px;min-width:0; }
+.reading-source strong { font-size:.9rem;font-weight:550; }
+.reading-source>span>span { font-size:.8rem;color:var(--muted); }
+.reading-source:hover strong { text-decoration:underline; }
+.reading-note { color:#2e473c; }
+.reading-label { line-height:1.7; }
+.compact-callout { margin-bottom:24px;display:flex;flex-wrap:wrap;gap:6px 10px; }
+.compact-callout strong { font-size:.875rem; }
+.summary-box h3,.document-text h3 { font-size:.875rem; }
+.summary-box p { color:var(--muted);line-height:1.7; }
+.reader-section { margin:26px 0; }
+.reader-section>h3 { font-size:1rem; }
+.document-text p { overflow-wrap:anywhere; }
+.detail-label { font-size:.875rem; }
+.dialog-actions:empty { display:none; }
+.source-picker { border:1px solid var(--line);border-radius:8px;margin:20px 0;padding:15px; }
+.source-picker legend { padding:0 7px;font-size:.875rem;font-weight:600; }
+.source-picker label { display:flex;align-items:flex-start;gap:9px;margin:10px 0;font-size:.875rem; }
+.source-picker input { accent-color:var(--green);margin-top:5px; }
+.dialog-body form>.field { display:flex;margin-top:16px; }
+.form-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px; }
+.form-grid>.field+.field { margin-top:0; }
+.dialog-body form>.dialog-actions { padding:18px 0 0;margin-top:20px;background:transparent; }
+.form-error { color:#9b3b2d;font-size:.875rem;margin:10px 0; }
+.form-error:empty { display:none; }
+.field-control { min-width:0;width:100%; }
+.export-options { display:grid;gap:12px;margin:20px 0; }
+.export-option { display:flex;align-items:flex-start;text-align:left;gap:14px;width:100%;padding:18px;border:1px solid var(--line);border-radius:9px; }
+.export-option>svg { color:var(--green);margin-top:3px; }
+.export-option>span { display:flex;flex-direction:column;gap:5px; }
+.export-option strong { font-size:1rem; }
+.export-option>span>span { color:var(--muted);font-size:.875rem; }
+.export-option:hover { background:var(--green-pale);border-color:#a8c3b1; }
+.dialog-open { overflow:hidden; }
+.footer-note { padding:18px 38px 22px;margin:0;font-size:.8rem; }
+.empty-state { grid-column:1/-1; }
+.hearing-content .notes-area { font-size:1rem; }
+.page-heading:has(.font-controls) { flex-wrap:wrap; }
+@media (max-width:1280px) { .hero-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }.top-search kbd { display:none; }.mini-event { flex-wrap:wrap; }.mini-event .event-actions { width:100%;flex-direction:row;justify-content:flex-end; }.hearing-layout { grid-template-columns:190px minmax(0,1fr); }.hearing-support { grid-template-columns:1fr; }.hearing-support>.panel+.panel { margin-top:0; } }
+@media (max-width:1024px) { .top-search>span { display:none; }.top-search { padding:10px; }.stage-desc { min-height:0; }.grid-two { grid-template-columns:1fr; }.event-card { grid-template-columns:65px minmax(0,1fr); }.event-card .event-actions { grid-column:2;flex-direction:row;align-items:center; }.page-heading { flex-wrap:wrap; }.heading-actions { flex-shrink:1; }.mini-event { flex-wrap:nowrap; }.mini-event .event-actions { width:auto; }.hearing-layout { grid-template-columns:170px minmax(0,1fr); } }
+@media (max-width:768px) { .sidebar { visibility:hidden; }.sidebar.mobile-open { visibility:visible;transform:translateX(0); }.topbar .breadcrumbs { font-size:.875rem; }.topbar-leading { flex:1; }.top-search { min-height:40px; }.top-actions .button { padding:7px 10px; }.hero-facts { grid-template-columns:repeat(2,minmax(0,1fr)); }.event-card { padding:18px;gap:12px; }.mini-event .event-actions { display:none; }.footer-note { padding:18px; }.hearing-layout { grid-template-columns:1fr; }.hearing-tabs { position:static;flex-direction:row;overflow:auto;gap:8px;padding:0 0 8px; }.hearing-tab { min-width:155px;flex-shrink:0; }.hearing-side-note { display:none; }.form-grid { grid-template-columns:1fr; }.event-meta { overflow-wrap:anywhere; }.drawer-title { font-size:1.35rem; } }
+@media (max-width:420px) { .page { padding-left:16px;padding-right:16px; }.topbar .breadcrumbs>span { display:none; }.topbar .breadcrumbs strong { max-width:112px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }.stage-track { grid-template-columns:1fr; }.stage-card { padding:18px; }.stage-card h3 { font-size:1.1rem; }.stage-desc { margin:0 0 12px; }.hero-facts { grid-template-columns:1fr; }.hero-aside>p { font-size:1.15rem; }.event-card { grid-template-columns:1fr; }.event-card .event-date { display:flex;gap:6px; }.event-card .event-actions { grid-column:1; }.search-bar { padding:8px;gap:6px; }.search-bar>.button { padding:8px 12px; }.search-input { font-size:1rem; }.font-controls { flex-wrap:nowrap; } }
+@media print { .text-button { display:inline!important;color:#000!important;text-decoration:none!important; }.export-options,.skip-link,.sidebar-data-button { display:none!important; }.reading-source { color:#000; }.stage-card { break-inside:avoid; }.drawer-body { overflow:visible; }.footer-note { padding:12pt 0; } }
+</style>
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navegación del expediente">
+      <a href="#resumen" class="brand" aria-label="Expediente Visual, inicio">
+        <span class="brand-mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 3v17M6 21h12M5 6h14M5 6l-3 7h6L5 6Zm14 0-3 7h6l-3-7Z"/><path d="M2 13c1 3 5 3 6 0m8 0c1 3 5 3 6 0M9 6l3-3 3 3"/></svg></span>
+        <span><span class="brand-name">Expediente Visual</span><span class="brand-sub">Espacio de litigación</span></span>
+      </a>
+      <div class="sidebar-case"><span class="sidebar-case-label">EXPEDIENTE ABIERTO</span><strong id="sidebar-case-id">DEMO-001</strong><span id="sidebar-case-title">Caso de demostración</span></div>
+      <nav id="main-nav" aria-label="Secciones"></nav>
+      <div class="sidebar-footer">
+        <div class="sidebar-note"><span class="status-dot"></span><span>Tu espacio de trabajo</span></div>
+        <p>Las notas se conservan en este navegador. Exporta una copia para llevarte tu avance.</p>
+        <button type="button" class="sidebar-data-button" data-action="manage">Gestionar expediente</button>
+      </div>
+    </aside>
+    <button type="button" class="mobile-backdrop" id="mobile-backdrop" aria-label="Cerrar menú" tabindex="-1" hidden></button>
+    <main class="main" id="main">
+      <header class="topbar">
+        <div class="topbar-leading"><button type="button" class="icon-button mobile-menu-button" id="mobile-menu" aria-label="Abrir menú" aria-expanded="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><div class="breadcrumbs"><span>Expediente</span><span aria-hidden="true">/</span><strong id="breadcrumb-title">Vista general</strong></div></div>
+        <div class="top-actions">
+          <button type="button" class="top-search" data-action="search" aria-label="Buscar en el expediente"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg><span>Buscar en el expediente</span><kbd>/</kbd></button>
+          <button type="button" class="button secondary small" data-action="export">Exportar</button>
+        </div>
+      </header>
+      <div id="contenido" class="page" tabindex="-1"></div>
+      <footer class="footer-note" id="app-footer">Expediente Visual · Primera versión</footer>
+    </main>
+  </div>
+  <div class="overlay" id="reader-overlay" hidden>
+    <section class="drawer" id="reader" role="dialog" aria-modal="true" aria-labelledby="reader-title" tabindex="-1"></section>
+  </div>
+  <div class="modal-overlay" id="modal-overlay" hidden>
+    <section class="dialog" id="modal" role="dialog" aria-modal="true" aria-labelledby="dialog-title" tabindex="-1"></section>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <input type="file" id="import-file" accept=".json,application/json" hidden>
+  <script id="case-data" type="application/json">{"case":{"id":"DEMO-001","title":"Incidente en el almacén","subtitle":"Caso ficticio para explorar un expediente por etapas","summary":"En esta demostración se comparan versiones sobre el ingreso de una persona a un almacén y el momento en que se advirtió la falta de un equipo. Las declaraciones, el registro de acceso y una grabación presentan diferencias de horario y de visibilidad. Ninguna versión se muestra como un hecho probado.","centralQuestion":"¿Qué permiten establecer las fuentes sobre la hora de ingreso y la identificación de la persona observada?","parties":[{"name":"Investigado A","role":"Persona mencionada en las versiones; identidad ficticia"},{"name":"Testigo A","role":"Observación desde el patio del almacén"},{"name":"Testigo B","role":"Atención en la recepción del almacén"},{"name":"Perito A","role":"Revisión técnica de la grabación de demostración"}],"milestones":[{"label":"Hecho referido","value":"10 feb. 2026 · fecha ficticia"},{"label":"Actuaciones","value":"16 registros de demostración"},{"label":"Organización","value":"4 etapas configurables"},{"label":"Última actuación","value":"12 oct. 2026 · cierre de la demostración"}],"pending":["Contrastar la hora aproximada del Testigo A con el registro de recepción, sin asumir que sus relojes estaban sincronizados.","Distinguir lo que muestra la grabación de las inferencias sobre la identidad de la persona.","Comparar la primera declaración del Testigo A con sus precisiones posteriores en juicio.","Sustituir este caso ficticio por documentos reales revisados antes de cualquier uso profesional."],"isDemo":true},"stages":[{"id":"preliminar","label":"Preliminar","description":"Primeras versiones y fuentes reunidas en el caso ficticio."},{"id":"preparatoria","label":"Preparatoria","description":"Ampliaciones y contrastes entre declaraciones, registro y grabación."},{"id":"intermedia","label":"Intermedia","description":"Organización de los documentos y temas propuestos para la audiencia."},{"id":"juicio","label":"Juicio oral","description":"Sesiones, declaraciones y guía de lectura para seguir la demostración."}],"events":[{"id":"ACT-001","stage":"preliminar","title":"Reporte inicial del incidente","type":"Reporte","date":"2026-02-11","person":"Recepción del almacén","folio":"DEMO · 001–002","status":"Registrado","summary":"El reporte sitúa la detección de la falta de un equipo al cierre del almacén. No identifica por sí mismo a la persona que habría retirado el objeto.","excerpt":"Al revisar el inventario al cierre, se advirtió que un equipo no estaba en su ubicación habitual. La hora exacta de su retiro no fue observada.","fullText":["DOCUMENTO FICTICIO DE DEMOSTRACIÓN. El contenido, las personas y los folios fueron creados únicamente para mostrar la navegación de esta aplicación.","La recepción del almacén dejó un reporte sobre una diferencia advertida al cierre del 10 de febrero de 2026. Un equipo de prueba no se encontraba en el espacio donde normalmente permanecía. El reporte no incorpora un inventario firmado de apertura.","Se consigna que hubo movimientos de personas por el acceso lateral durante la tarde. El documento no precisa cuál de esos movimientos se relaciona con el equipo ni señala haber observado su retiro.","Como fuentes para revisar se mencionan un cuaderno de recepción, una grabación y las versiones de dos personas. Las referencias temporales se registran como aproximaciones pendientes de contraste."],"issues":["Secuencia del incidente","Alcance del reporte","Hora no determinada"],"relatedIds":["ACT-002","ACT-003","ACT-004"]},{"id":"ACT-002","stage":"preliminar","title":"Primera declaración del Testigo A","type":"Declaración","date":"2026-02-12","person":"Testigo A","folio":"DEMO · 003–005","status":"Por revisar","summary":"El Testigo A refiere haber visto una figura cerca del acceso lateral alrededor de las 19:40. La declaración inicial deja pendiente precisar la iluminación y el origen de esa hora.","excerpt":"Serían aproximadamente las 19:40. Vi a una persona cerca del acceso lateral; llevaba una prenda oscura y pensé que podía ser Investigado A.","fullText":["DECLARACIÓN FICTICIA DE DEMOSTRACIÓN. Este texto no corresponde a una persona ni a una actuación real.","Testigo A refiere: “Estaba en el patio, a cierta distancia de la puerta lateral. Serían aproximadamente las 19:40. Vi a una persona cerca del acceso; llevaba una prenda oscura y pensé que podía ser Investigado A”.","En esta primera versión se indica que había poca luz en el patio, pero no se describe con precisión qué partes del rostro podían verse. Tampoco se establece si la persona llevaba un objeto.","El registro deja sin desarrollar la fuente de la hora aproximada y el grado de seguridad de la identificación. Esos puntos se mantienen separados de la observación de una figura junto a la puerta."],"issues":["Hora aproximada","Visibilidad","Identificación"],"relatedIds":["ACT-004","ACT-005","ACT-013"]},{"id":"ACT-003","stage":"preliminar","title":"Registro de acceso de recepción","type":"Documento","date":"2026-02-13","person":"Testigo B","folio":"DEMO · 006–007","status":"Registrado","summary":"Una anotación consigna las 19:55 y el nombre de Investigado A. El documento no indica si la hora corresponde a la llegada, al registro escrito o a otro momento.","excerpt":"19:55 — Investigado A — consulta en recepción. La anotación no contiene hora de salida ni referencia al acceso lateral.","fullText":["DOCUMENTO FICTICIO DE DEMOSTRACIÓN. Se representa un cuaderno de recepción inventado; no se adjunta una imagen de un registro real.","La hoja contiene una anotación del 10 de febrero: “19:55 — Investigado A — consulta en recepción”. No hay una columna separada para el momento de escribir la anotación ni para el reloj utilizado.","El registro no consigna una hora de salida. Tampoco describe la ropa de la persona ni informa de un desplazamiento por la puerta lateral.","La presencia de un nombre en el cuaderno se presenta como un dato documental para contrastar. Su correspondencia con la figura descrita por Testigo A no queda establecida por esta anotación."],"issues":["Registro de acceso","Diferencia de horarios","Alcance documental"],"relatedIds":["ACT-005","ACT-007","ACT-015"]},{"id":"ACT-004","stage":"preliminar","title":"Descripción inicial de la grabación","type":"Acta de revisión","date":"2026-02-14","person":"Equipo de revisión","folio":"DEMO · 008–010","status":"Por revisar","summary":"La descripción señala una figura junto al acceso lateral cuando el contador marca 19:46. La imagen de demostración no permite una identificación facial.","excerpt":"En el contador 19:46 se aprecia una figura próxima a la puerta. El rostro no se distingue y la correspondencia del contador con la hora real no ha sido comprobada.","fullText":["ACTA FICTICIA DE DEMOSTRACIÓN. La grabación se describe como recurso narrativo; no existe un archivo audiovisual asociado en esta muestra.","Se describe una secuencia en la que una figura aparece cerca de la puerta lateral del almacén. El contador visible indica 19:46. La toma es distante y presenta un área oscura junto al acceso.","La descripción inicial no permite reconocer el rostro ni afirmar que la figura sea Investigado A. Tampoco establece de manera concluyente si lleva un objeto en las manos.","El contador se conserva como dato mostrado por la fuente. Su sincronización con un reloj de referencia queda pendiente de revisión técnica y no se utiliza para corregir otras versiones."],"issues":["Grabación","Reloj de cámara","Límite de identificación"],"relatedIds":["ACT-002","ACT-006","ACT-014"]},{"id":"ACT-005","stage":"preparatoria","title":"Ampliación del Testigo B","type":"Declaración","date":"2026-03-03","person":"Testigo B","folio":"DEMO · 011–013","status":"Registrado","summary":"El Testigo B explica que la anotación de las 19:55 se hizo después de una consulta en recepción. No puede precisar cuánto tiempo había pasado.","excerpt":"Anoté las 19:55 cuando terminé de atender. No recuerdo si escribí inmediatamente después ni puedo precisar la hora de llegada.","fullText":["DECLARACIÓN FICTICIA DE DEMOSTRACIÓN. Los diálogos fueron redactados para ilustrar la consulta de fuentes relacionadas.","Testigo B refiere que atendió una consulta en recepción y después realizó la anotación del cuaderno. Explica: “Anoté las 19:55 cuando terminé de atender. No recuerdo si escribí inmediatamente después”.","La persona declara que utilizó el reloj de la pared. No recuerda haberlo comparado ese día con un teléfono o con el reloj de la cámara.","El Testigo B afirma que no observó el acceso lateral durante esa atención. Su versión precisa el contexto de la anotación, pero no determina la hora de la figura descrita en el patio."],"issues":["Momento de anotación","Relojes distintos","Campo de observación"],"relatedIds":["ACT-002","ACT-003","ACT-015"]},{"id":"ACT-006","stage":"preparatoria","title":"Informe técnico de la grabación","type":"Informe pericial","date":"2026-04-14","person":"Perito A","folio":"DEMO · 014–018","status":"Registrado","summary":"El informe describe límites de resolución e iluminación. Una comprobación posterior detectó cuatro minutos de diferencia, sin acreditar que esa diferencia existiera el día del incidente.","excerpt":"La comprobación posterior del reloj no permite trasladar automáticamente su diferencia de cuatro minutos al momento de los hechos referidos.","fullText":["INFORME FICTICIO DE DEMOSTRACIÓN. No se ha analizado una grabación real y este contenido no constituye una pericia.","Perito A describe que la zona lateral de la imagen tiene bajo contraste y que la figura ocupa pocos detalles de la toma. Esas condiciones limitan las observaciones posibles sobre rasgos e identidad.","El informe registra que, en una comprobación realizada el 2 de abril de 2026, el reloj del equipo difería cuatro minutos de la referencia usada. No se cuenta con un historial de ajustes o de sincronización del aparato.","La diferencia observada en abril no permite corregir de forma automática el contador de febrero. El informe conserva por separado el contador mostrado, las condiciones de la imagen y las cuestiones que no pueden establecerse."],"issues":["Calidad de imagen","Diferencia de reloj","Límites de la pericia"],"relatedIds":["ACT-004","ACT-008","ACT-014"]},{"id":"ACT-007","stage":"preparatoria","title":"Versión de Investigado A","type":"Declaración","date":"2026-04-22","person":"Investigado A","folio":"DEMO · 019–021","status":"Registrado","summary":"Investigado A refiere una consulta en recepción, niega haber ingresado por el lateral y no fija una hora exacta. Su versión se mantiene identificada como declaración de parte.","excerpt":"Fui a recepción para hacer una consulta. No recuerdo la hora exacta y niego haber entrado por la puerta lateral o retirado un equipo.","fullText":["DECLARACIÓN FICTICIA DE DEMOSTRACIÓN. El identificador Investigado A representa un personaje inventado y no una persona real.","Investigado A refiere haber acudido a recepción el 10 de febrero para realizar una consulta. Explica que no conservó un registro propio de la hora y que su estimación depende de lo que recuerda de esa tarde.","La persona niega haber ingresado por la puerta lateral y niega haber retirado el equipo mencionado en el reporte inicial. La aplicación muestra estas afirmaciones como su versión, sin adoptarlas como conclusión.","Esta declaración se vincula al cuaderno de recepción y a las observaciones de los testigos para facilitar la comparación. La relación entre las fuentes no implica que sus contenidos coincidan."],"issues":["Versión de parte","Ingreso lateral","Hora no precisada"],"relatedIds":["ACT-001","ACT-002","ACT-003","ACT-008"]},{"id":"ACT-008","stage":"preparatoria","title":"Cuadro de puntos por contrastar","type":"Documento de trabajo","date":"2026-06-18","person":"Equipo del caso","folio":"DEMO · 022–024","status":"Por revisar","summary":"Se ordenan tres referencias horarias y las preguntas sobre visibilidad. El cuadro remite a las fuentes y no propone una hora unificada ni una conclusión sobre identidad.","excerpt":"19:40 es una estimación testimonial; 19:46 es un contador de grabación; 19:55 es una anotación de recepción. Sus significados deben verificarse por separado.","fullText":["DOCUMENTO DE TRABAJO FICTICIO. Esta síntesis es una ayuda de navegación de la demostración y no una fuente independiente de los hechos.","El cuadro distingue tres referencias: aproximadamente 19:40 en la primera declaración del Testigo A, 19:46 en el contador descrito de la grabación y 19:55 en el cuaderno de recepción.","Las fuentes no describen necesariamente el mismo acontecimiento ni utilizan un reloj común. El cuadro conserva esa diferencia y remite a cada documento antes de cualquier comparación.","Sobre la identificación, se plantea revisar distancia, luz, duración de la observación y rasgos efectivamente vistos. Se incluye la negativa de Investigado A como una versión separada. No se atribuye autoría ni se resuelve la discrepancia."],"issues":["Comparación de fuentes","Horarios","Visibilidad e identidad"],"relatedIds":["ACT-002","ACT-003","ACT-004","ACT-005","ACT-006","ACT-007"]},{"id":"ACT-009","stage":"intermedia","title":"Relación de fuentes propuestas","type":"Relación documental","date":"2026-07-10","person":"Equipo del caso","folio":"DEMO · 025–027","status":"Registrado","summary":"La relación organiza testimonios, informe y documentos para la audiencia ficticia. Cada elemento mantiene su identificador y sus folios de demostración.","excerpt":"Se propone revisar la observación del Testigo A, el contexto del cuaderno de recepción y los límites técnicos de la grabación.","fullText":["RELACIÓN FICTICIA DE DEMOSTRACIÓN. Los rótulos procesales son categorías de esta muestra y no reproducen un acto de un tribunal.","Se relacionan la declaración del Testigo A y la ampliación del Testigo B para revisar la observación del patio y el registro de recepción. Los documentos conservan sus folios ficticios para permitir su consulta.","También se relacionan el reporte inicial, el cuaderno y el informe de Perito A. Se propone que cada fuente se examine con sus límites de tiempo, contenido y alcance.","La lista no convierte lo propuesto en un hecho acreditado. El siguiente registro recoge los temas pendientes de precisión dentro del recorrido de demostración."],"issues":["Organización de fuentes","Trazabilidad","Temas de audiencia"],"relatedIds":["ACT-002","ACT-003","ACT-005","ACT-006","ACT-010","ACT-011"]},{"id":"ACT-010","stage":"intermedia","title":"Observaciones sobre horario y visibilidad","type":"Documento de trabajo","date":"2026-07-17","person":"Equipo del caso","folio":"DEMO · 028–029","status":"Por revisar","summary":"Se registran cuestiones para aclarar antes de la audiencia: origen de cada hora, alcance de la revisión técnica y diferencia entre ver una figura e identificarla.","excerpt":"La guía deberá mostrar por separado observación, recuerdo e inferencia, conservando el enlace a la fuente de cada afirmación.","fullText":["NOTA FICTICIA DE DEMOSTRACIÓN. El documento contiene preguntas de lectura, sin sostener una posición jurídica sobre un caso real.","Respecto de la hora, se propone preguntar qué acontecimiento describe cada registro, cuándo fue anotado y qué reloj se utilizó. Las tres referencias temporales se conservarán visibles sin normalizarlas.","Respecto de la observación, se propone aclarar qué rasgos pudo ver Testigo A y qué información recibió después. La guía separa expresamente el recuerdo directo de cualquier inferencia posterior.","Se mantiene pendiente preguntar a Perito A si su comprobación de abril puede extenderse a febrero. El documento no anticipa la respuesta ni modifica el informe técnico."],"issues":["Preguntas pendientes","Observación e inferencia","Sincronización"],"relatedIds":["ACT-008","ACT-009","ACT-013","ACT-014"]},{"id":"ACT-011","stage":"intermedia","title":"Relación admitida en la simulación","type":"Registro de organización","date":"2026-08-05","person":"Coordinación de audiencia","folio":"DEMO · 030–032","status":"Admitido","summary":"El registro fija qué fuentes se mostrarán durante las sesiones de demostración. La etiqueta “Admitido” describe únicamente el estado ficticio del ejemplo.","excerpt":"Para esta simulación se organizarán cinco bloques: apertura, declaraciones, explicación técnica, documentos y clausura.","fullText":["REGISTRO FICTICIO DE DEMOSTRACIÓN. No es una resolución judicial. El estado Admitido es un dato de ejemplo para probar filtros y navegación.","El recorrido de la audiencia incluye apertura, declaración del Testigo A, explicación del Perito A, revisión documental y clausura. La declaración previa del Testigo B se conserva como fuente vinculada a la revisión del cuaderno.","Cada bloque remitirá al documento de origen y al registro de la sesión correspondiente. El propósito es que el lector pueda pasar de un guion de lectura a la fuente que lo respalda.","La organización de estos bloques no contiene una valoración final de las versiones. Tampoco define reglas procesales aplicables fuera de la demostración."],"issues":["Orden de audiencia","Fuentes vinculadas","Estado de demostración"],"relatedIds":["ACT-009","ACT-012","ACT-013","ACT-014","ACT-015","ACT-016"]},{"id":"ACT-012","stage":"juicio","title":"Apertura — sesión 1","type":"Sesión de audiencia","date":"2026-10-01","person":"Equipo del caso","folio":"DEMO · 033–035","status":"Registrado","summary":"La sesión presenta los temas de comparación y las fuentes. El guion identifica expresamente las cuestiones abiertas, sin proponer una conclusión sobre responsabilidad.","excerpt":"Esta demostración seguirá dos preguntas: qué significa cada referencia horaria y qué pudo observarse realmente desde el patio.","fullText":["BORRADOR FICTICIO DE GUION DE AUDIENCIA. Se creó para demostrar el modo de lectura de la aplicación; no corresponde a un alegato real.","Apertura del recorrido: “Esta demostración seguirá dos preguntas: qué significa cada referencia horaria y qué pudo observarse realmente desde el patio. Cada afirmación podrá contrastarse con su fuente”.","El guion presenta el reporte, las declaraciones y el informe técnico como materiales distintos. Se señala que sus horarios no han sido convertidos a un reloj común y que esa operación exigiría información adicional.","La vista de juicio permite abrir cada documento desde el bloque de lectura. Los espacios de conclusiones se mantienen como tareas de revisión y no se completan con afirmaciones de culpabilidad o inocencia."],"issues":["Guion de apertura","Preguntas centrales","Fuentes"],"relatedIds":["ACT-008","ACT-011","ACT-013","ACT-014","ACT-015"]},{"id":"ACT-013","stage":"juicio","title":"Declaración del Testigo A en juicio","type":"Declaración","date":"2026-10-05","person":"Testigo A","folio":"DEMO · 036–040","status":"Registrado","summary":"El Testigo A precisa que estimó la hora a partir de un mensaje anterior y que no vio el rostro con claridad. La aplicación permite comparar estas precisiones con su primera declaración.","excerpt":"No vi el rostro con claridad. La hora era una estimación porque había recibido un mensaje antes de salir al patio; no miré el teléfono en ese mismo instante.","fullText":["TRANSCRIPCIÓN FICTICIA DE DEMOSTRACIÓN. Las preguntas y respuestas ilustran la comparación de dos versiones de una misma persona.","Pregunta de la simulación: “¿De dónde obtuvo la hora aproximada?”. Testigo A responde: “Había recibido un mensaje antes de salir al patio. No miré el teléfono en ese mismo instante; por eso dije que serían aproximadamente las 19:40”.","Pregunta de la simulación: “¿Pudo ver el rostro?”. Testigo A responde: “No lo vi con claridad. Vi la figura y la prenda oscura. Pensé que podía ser Investigado A, pero no puedo afirmar que reconocí su rostro”.","El registro conserva la primera declaración sin sustituirla. La precisión posterior sobre hora y rostro aparece vinculada a los folios DEMO 003–005 para que el lector compare el contenido completo.","La demostración no decide si estas precisiones refuerzan o debilitan una versión. La valoración queda abierta y cada afirmación se mantiene atribuida al Testigo A."],"issues":["Precisión de declaración","Hora estimada","Reconocimiento facial no afirmado"],"relatedIds":["ACT-002","ACT-004","ACT-010","ACT-016"]},{"id":"ACT-014","stage":"juicio","title":"Explicación del Perito A — sesión 3","type":"Declaración pericial","date":"2026-10-07","person":"Perito A","folio":"DEMO · 041–044","status":"Registrado","summary":"El Perito A explica por qué la comprobación posterior del reloj no fija la hora real del incidente y mantiene el límite de identificación de la imagen descrita.","excerpt":"Puedo describir el contador y la calidad de la toma; con los datos de esta muestra no puedo identificar a la persona ni reconstruir el ajuste histórico del reloj.","fullText":["TRANSCRIPCIÓN PERICIAL FICTICIA. No se realizó un examen técnico real y las respuestas no deben utilizarse como conclusiones periciales.","Perito A explica: “El contador es una información que aparece en la fuente. Para convertirlo a una hora externa necesitaría conocer cómo estaba configurado el equipo y si hubo ajustes en el periodo”.","Al referirse a la diferencia de cuatro minutos observada en abril, aclara que esa prueba solo describe la comprobación posterior. Sin un historial del equipo, no afirma que febrero tuviera la misma diferencia.","Sobre la figura descrita, el personaje señala que la resolución y la iluminación no permiten una identificación facial. El registro remite al informe inicial para revisar sus observaciones y límites completos."],"issues":["Alcance pericial","Reloj de cámara","Identificación no establecida"],"relatedIds":["ACT-004","ACT-006","ACT-010","ACT-016"]},{"id":"ACT-015","stage":"juicio","title":"Revisión de documentos — sesión 4","type":"Sesión documental","date":"2026-10-09","person":"Equipo del caso","folio":"DEMO · 045–048","status":"Registrado","summary":"Se ponen en relación el reporte y el cuaderno de recepción con la explicación del Testigo B. La sesión distingue la hora escrita del momento de llegada.","excerpt":"El cuaderno contiene una anotación a las 19:55. La explicación vinculada indica que se escribió después de atender, sin fijar un intervalo exacto.","fullText":["REGISTRO FICTICIO DE DEMOSTRACIÓN. La revisión representa una sesión de lectura documental y no acredita que los documentos existan fuera de esta muestra.","Se abre el reporte inicial para comprobar que sitúa la detección de la falta del equipo al cierre, sin describir su retiro. Esa limitación se conserva en la ficha del documento.","A continuación se muestra el cuaderno de recepción y se abre la declaración relacionada del Testigo B. La anotación a las 19:55 y la explicación de que fue realizada después de atender se presentan juntas, sin asignar una hora de llegada calculada.","La sesión deja visible la diferencia entre texto documental y explicación testimonial. Los enlaces permiten revisar ambos materiales por separado y volver al guion de audiencia."],"issues":["Documento y explicación","Hora de anotación","Lectura de fuentes"],"relatedIds":["ACT-001","ACT-003","ACT-005","ACT-016"]},{"id":"ACT-016","stage":"juicio","title":"Clausura de la demostración","type":"Guion de clausura","date":"2026-10-12","person":"Equipo del caso","folio":"DEMO · 049–051","status":"Por revisar","summary":"El borrador recapitula lo que dice cada fuente y los puntos que permanecen abiertos. No contiene una decisión ni una conclusión sobre responsabilidad.","excerpt":"La presentación termina con una comparación de fuentes: tres referencias temporales de distinto origen y límites expresos sobre la identificación.","fullText":["BORRADOR FICTICIO DE CLAUSURA. Este texto es un recurso de presentación, no un alegato, una recomendación jurídica ni una decisión real.","El recorrido reúne una hora testimonial aproximada, un contador de grabación y una anotación de recepción. La demostración conserva sus diferencias y las explicaciones asociadas a cada una.","Sobre la observación, se recuerda la precisión del Testigo A acerca del rostro y el límite técnico descrito por Perito A. Esas afirmaciones se atribuyen a sus respectivas fuentes, sin transformarlas en una conclusión común.","El bloque de cierre mantiene pendientes la valoración del contenido y cualquier conclusión profesional. Para utilizar esta estructura en otro expediente será necesario reemplazar todas las fuentes ficticias y revisar sus referencias."],"issues":["Borrador de cierre","Cuestiones abiertas","Sin conclusión de responsabilidad"],"relatedIds":["ACT-008","ACT-013","ACT-014","ACT-015"]}],"hearing":[{"id":"apertura","title":"Alegato de apertura","subtitle":"Borrador de demostración · ordenar las preguntas del caso","speakerNotes":["Presentar las dos preguntas de la muestra: significado de las referencias horarias y alcance de la observación desde el patio.","Nombrar cada fuente sin presentar su contenido como un hecho probado.","Mantener accesibles el cuadro de contraste y la relación de documentos para abrirlos durante la lectura."],"questions":["¿Qué cuestión intenta responder cada fuente?","¿Qué afirmaciones siguen pendientes de comprobación?"],"eventIds":["ACT-012","ACT-008","ACT-011"]},{"id":"declaraciones","title":"Declaraciones","subtitle":"Primera versión y precisiones de juicio, con sus fuentes","speakerNotes":["Abrir primero la declaración inicial del Testigo A y después la declaración de juicio.","Señalar qué información se añadió sobre el mensaje del teléfono, la iluminación y el rostro.","Mantener la versión de Investigado A atribuida a su autor y separada de las demás declaraciones."],"questions":["¿La hora fue observada en ese instante o recordada después?","¿Qué rasgos de la persona se vieron directamente?","¿Qué partes de las dos declaraciones coinciden y cuáles requieren explicación?"],"eventIds":["ACT-013","ACT-002","ACT-005","ACT-007"]},{"id":"pericias","title":"Explicación técnica","subtitle":"Informe y declaración de Perito A","speakerNotes":["Distinguir el contador de la cámara de una hora externa comprobada.","Mostrar la fecha posterior de la comprobación de cuatro minutos.","Conservar expresamente los límites sobre identificación y ajuste histórico del reloj."],"questions":["¿Qué permite observar la calidad de la imagen descrita?","¿Qué información faltaría para relacionar ambos relojes?","¿La comprobación posterior permite corregir una fecha anterior?"],"eventIds":["ACT-014","ACT-006","ACT-004"]},{"id":"documentales","title":"Prueba documental","subtitle":"Lectura conjunta del documento y su explicación vinculada","speakerNotes":["Abrir el cuaderno y revisar exactamente qué significa el texto escrito a las 19:55.","Consultar la explicación del Testigo B antes de equiparar anotación y llegada.","Volver al reporte inicial para diferenciar detección de la falta y momento de retiro."],"questions":["¿El documento expresa hora de llegada, de salida o de anotación?","¿Qué dato aparece literalmente y cuál sería una inferencia?"],"eventIds":["ACT-015","ACT-003","ACT-005","ACT-001"]},{"id":"clausura","title":"Alegato de clausura","subtitle":"Borrador de demostración · conclusiones pendientes de revisión","speakerNotes":["Recapitular por separado la estimación testimonial, el contador y la anotación del cuaderno.","Enlazar cada precisión sobre visibilidad con la declaración o el informe que la contiene.","Cerrar la muestra con las cuestiones abiertas; no atribuir responsabilidad ni completar una valoración profesional."],"questions":["¿Cada afirmación tiene una fuente localizable?","¿Se conservaron las diferencias entre las versiones?","¿Qué cuestiones continúan sin respuesta en estos documentos?"],"eventIds":["ACT-016","ACT-013","ACT-014","ACT-015","ACT-008"]}],"schemaVersion":1,"notes":{},"reviewed":[],"updatedAt":""}</script>
+  <script>(function () {
+  'use strict';
+  const $ = function (id) { return document.getElementById(id); };
+  const esc = function (v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  const norm = function (v) { return String(v || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); };
+  const iconPaths = {
+    home: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/>',
+    time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+    file: '<path d="M14 2H5v20h14V7l-5-5Z"/><path d="M14 2v6h5M8 12h8M8 16h6"/>',
+    hearing: '<path d="m14 3 7 7-4 4-7-7 4-4Zm-9 9 5 5M3 21l11-11M14 21h8"/>',
+    note: '<path d="M13 4H4v17h17v-9M9 15l1-4L19 2l4 4-9 9-5 1ZM17 4l4 4"/>',
+    search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>',
+    check: '<path d="m5 12 4 4L19 6"/>',
+    close: '<path d="m6 6 12 12M6 18 18 6"/>',
+    more: '<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    download: '<path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/>',
+    people: '<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 5a3 3 0 0 1 0 6m3 10v-4a5 5 0 0 0-2-4"/>',
+    focus: '<path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/>',
+    printer: '<path d="M6 9V3h12v6M6 18H3V9h18v9h-3M6 14h12v7H6zM17 12h1"/>'
+  };
+  const ico = function (name) { return '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(iconPaths[name] || iconPaths.file)+'</svg>'; };
+  const stageIds = ['preliminar', 'preparatoria', 'intermedia', 'juicio'];
+  let data = JSON.parse($('case-data').textContent);
+  let storageOK = true;
+  let modalReturn = null;
+  let readerReturn = null;
+  let toastTimer;
+  let pendingImport = null;
+  let noteTimer;
+  let state = {page:'resumen', stage:null, hearing:'apertura', query:'', type:'', docStage:'', font:18, reader:null, focus:false};
+  const storageKey = function () { return 'expediente-visual:v1:'+data.case.id; };
+  const activeKey = 'expediente-visual:active:'+location.pathname;
+  const stage = function (id) { return data.stages.find(function (s) { return s.id === id; }); };
+  const byId = function (id) { return data.events.find(function (e) { return e.id === id; }); };
+  const sorted = function (events) { return events.slice().sort(function (a,b) { return a.date.localeCompare(b.date) || a.id.localeCompare(b.id); }); };
+  const date = function (v, short) { return new Date(v+'T12:00:00').toLocaleDateString('es-PE', short ? {day:'2-digit', month:'short'} : {day:'2-digit',month:'long',year:'numeric'}); };
+  const isReviewed = function (id) { return (data.reviewed || []).includes(id); };
+  const tag = function (label, style) { return '<span class="tag '+(style || '')+'">'+esc(label)+'</span>'; };
+  const button = function (text, action, id, style, icon) { return '<button type="button" class="button '+(style || 'secondary small')+'" data-action="'+action+'"'+(id ? ' data-id="'+esc(id)+'"' : '')+'>'+(icon ? ico(icon) : '')+esc(text)+'</button>'; };
+  function toast(message, error) {
+    clearTimeout(toastTimer);
+    $('toast').textContent = message;
+    $('toast').className = 'toast show'+(error ? ' error' : '');
+    toastTimer = setTimeout(function () { $('toast').className = 'toast'; }, 5000);
+  }
+  function validate(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('La copia debe contener un expediente.');
+    const str = function (v, name, max, empty) {
+      if (typeof v !== 'string' || (!empty && !v.trim()) || v.length > (max || 10000)) throw new Error('Revisa el campo '+name+'.');
+      return v;
+    };
+    const strings = function (v, name, max) {
+      if (!Array.isArray(v) || v.length > (max || 100)) throw new Error('Revisa la lista '+name+'.');
+      return v.map(function (s) { return str(s,name,100000,true); });
+    };
+    const identifier = function (v, name) { str(v,name,64); if(!/^[a-zA-Z0-9_-]+$/.test(v)) throw new Error('El identificador '+name+' contiene caracteres no admitidos.'); return v; };
+    if (!value.case || !Array.isArray(value.events) || value.events.length > 2000 || !Array.isArray(value.stages) || value.stages.length !== 4 || !Array.isArray(value.hearing) || value.hearing.length > 20) throw new Error('La estructura del expediente está incompleta. Usa una copia exportada por esta aplicación.');
+    const c = value.case;
+    const clean = {schemaVersion:1,updatedAt:typeof value.updatedAt==='string'?value.updatedAt:'',case:{id:identifier(c.id,'expediente'),title:str(c.title,'título',250),subtitle:str(c.subtitle||'','subtítulo',500,true),summary:str(c.summary||'','resumen',10000,true),centralQuestion:str(c.centralQuestion||'','pregunta central',2000,true),isDemo:c.isDemo !== false,parties:[],milestones:[],pending:strings(c.pending||[],'pendientes')},stages:[],events:[],hearing:[],notes:{},reviewed:[]};
+    if (!Array.isArray(c.parties||[]) || (c.parties||[]).length>200 || !Array.isArray(c.milestones||[]) || (c.milestones||[]).length>50) throw new Error('La información general es demasiado extensa.');
+    clean.case.parties=(c.parties||[]).map(function(p){return {name:str(p.name,'persona',200),role:str(p.role||'','rol',1000,true)};});
+    clean.case.milestones=(c.milestones||[]).map(function(p){return {label:str(p.label,'hito',200),value:str(p.value,'valor del hito',1000,true)};});
+    const usedStages=new Set();
+    clean.stages=value.stages.map(function(s){if(!stageIds.includes(s.id)||usedStages.has(s.id))throw new Error('Las cuatro etapas deben tener identificadores únicos.');usedStages.add(s.id);return {id:s.id,label:str(s.label,'etapa',100),description:str(s.description||'','descripción de etapa',2000,true)};});
+    const used=new Set();
+    clean.events=value.events.map(function(e){
+      identifier(e.id,'actuación'); if(used.has(e.id))throw new Error('Hay una actuación repetida: '+e.id+'.'); used.add(e.id);
+      if(!stageIds.includes(e.stage))throw new Error('Etapa no válida en '+e.id+'.');
+      if(typeof e.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(e.date)||!Number.isFinite(Date.parse(e.date+'T12:00:00Z'))||new Date(e.date+'T12:00:00Z').toISOString().slice(0,10)!==e.date)throw new Error('Fecha no válida en '+e.id+'.');
+      return {id:e.id,stage:e.stage,title:str(e.title,'título de actuación',300),type:str(e.type,'tipo',100),date:e.date,person:str(e.person||'','persona',300,true),folio:str(e.folio||'Sin folio','folio',200),status:['Registrado','Por revisar','Admitido'].includes(e.status)?e.status:'Registrado',summary:str(e.summary||'','resumen',10000,true),excerpt:str(e.excerpt||'','extracto',10000,true),fullText:strings(e.fullText||[],'texto completo',1000),issues:strings(e.issues||[],'temas',40),relatedIds:strings(e.relatedIds||[],'relaciones',100)};
+    });
+    clean.events.forEach(function(e){e.relatedIds.forEach(function(id){if(!used.has(id)||id===e.id)throw new Error('Referencia no válida en '+e.id+': '+id+'.');});});
+    const hearingIds=new Set();
+    clean.hearing=value.hearing.map(function(h){identifier(h.id,'guion');if(hearingIds.has(h.id))throw new Error('Bloque de guion repetido.');hearingIds.add(h.id);const refs=strings(h.eventIds||[],'fuentes de guion',100);refs.forEach(function(id){if(!used.has(id))throw new Error('El guion apunta a una actuación que no existe: '+id+'.');});return {id:h.id,title:str(h.title,'título del guion',300),subtitle:str(h.subtitle||'','subtítulo del guion',1000,true),speakerNotes:strings(h.speakerNotes||[],'guion',200),questions:strings(h.questions||[],'preguntas',200),eventIds:refs};});
+    if(value.notes&&typeof value.notes==='object'&&!Array.isArray(value.notes)){Object.entries(value.notes).forEach(function(pair){const k=pair[0],v=pair[1];if(k==='general'||used.has(k)||(k.startsWith('hearing:')&&hearingIds.has(k.slice(8))))clean.notes[k]=str(v,'nota',100000,true);});}
+    clean.reviewed=(Array.isArray(value.reviewed)?value.reviewed:[]).filter(function(id){return used.has(id);});
+    return clean;
+  }
+  try {
+    data=validate(data);
+    const activeId=localStorage.getItem(activeKey);
+    const saved=localStorage.getItem(activeId&&/^[a-zA-Z0-9_-]{1,64}$/.test(activeId)?'expediente-visual:v1:'+activeId:storageKey());
+    if(saved){const parsed=validate(JSON.parse(saved));if(parsed.updatedAt>=(data.updatedAt||''))data=parsed;}
+  } catch(e) {
+    storageOK=false;
+    console.warn('No se pudo recuperar una copia local válida.',e.message);
+  }
+  data.notes=data.notes||{};
+  data.reviewed=data.reviewed||[];
+  function persist() {
+    data.updatedAt=new Date().toISOString();
+    try {localStorage.setItem(storageKey(),JSON.stringify(data));localStorage.setItem(activeKey,data.case.id);storageOK=true;return true;}
+    catch(e){storageOK=false;return false;}
+  }
+  function openMenu(open) {
+    $('sidebar').classList.toggle('mobile-open',open);
+    $('mobile-backdrop').hidden=!open;
+    $('mobile-backdrop').classList.toggle('open',open);
+    $('mobile-menu').setAttribute('aria-expanded',String(open));
+  }
+  function navItem(label, hash, name, count, active) {
+    return '<a class="nav-link" href="#'+hash+'"'+(active?' aria-current="page"':'')+'><span class="nav-icon">'+ico(name)+'</span><span>'+esc(label)+'</span>'+(typeof count==='number'?'<span class="nav-count">'+count+'</span>':'')+'</a>';
+  }
+  function renderNav(){
+    let html=navItem('Vista general','resumen','home',null,state.page==='resumen');
+    html+='<div class="nav-label">RECORRIDO PROCESAL</div>';
+    data.stages.forEach(function(s){html+=navItem(s.label,'etapa/'+s.id,s.id==='juicio'?'hearing':'layers',data.events.filter(function(e){return e.stage===s.id;}).length,state.page==='etapa'&&state.stage===s.id);});
+    html+='<div class="nav-label">MESA DE TRABAJO</div>';
+    html+=navItem('Cronología','cronologia','time',null,state.page==='cronologia');
+    html+=navItem('Actuaciones','documentos','file',null,state.page==='documentos');
+    html+=navItem('Guion de audiencia','audiencia','hearing',null,state.page==='audiencia');
+    html+=navItem('Mis notas','notas','note',Object.values(data.notes).filter(function(n){return n.trim();}).length,state.page==='notas');
+    $('main-nav').innerHTML=html;
+    $('sidebar-case-id').textContent=data.case.id;
+    $('sidebar-case-title').textContent=data.case.title;
+  }
+  function heading(eyebrow,title,desc,actions){
+    return '<div class="page-heading"><div><div class="eyebrow">'+esc(eyebrow)+'</div><h1>'+esc(title)+'</h1>'+(desc?'<p class="muted">'+esc(desc)+'</p>':'')+'</div>'+(actions?'<div class="heading-actions">'+actions+'</div>':'')+'</div>';
+  }
+  function demoPill(){return data.case.isDemo?'<span class="demo-pill"><span class="status-dot"></span>CASO FICTICIO · DEMOSTRACIÓN</span>':'<span class="demo-pill">EXPEDIENTE DE TRABAJO</span>';}
+  function eventTag(e){return isReviewed(e.id)?tag('Revisado','green'):tag(e.status,e.status==='Por revisar'?'amber':e.status==='Admitido'?'green':'');}
+  function eventCard(e,compact){
+    return '<article class="'+(compact?'mini-event':'event-card')+'"><div class="event-date"><strong>'+esc(date(e.date,true))+'</strong><span>'+esc(e.date.slice(0,4))+'</span></div><div class="event-main"><div class="event-meta"><span>'+esc(stage(e.stage).label)+'</span><span aria-hidden="true">·</span><span>'+esc(e.type)+'</span></div><h3 class="event-title"><button type="button" class="text-button" data-action="read" data-id="'+esc(e.id)+'">'+esc(e.title)+'</button></h3>'+(!compact?'<p class="event-summary">'+esc(e.summary)+'</p>':'')+'<div class="event-meta"><span>'+esc(e.person)+'</span><span aria-hidden="true">·</span><span>Folios '+esc(e.folio)+'</span></div></div><div class="event-actions">'+eventTag(e)+button('Leer','read',e.id,'secondary small')+'</div></article>';
+  }
+  function stageCards(){
+    return '<div class="stage-track">'+data.stages.map(function(s){
+      const entries=data.events.filter(function(e){return e.stage===s.id;});const done=entries.filter(function(e){return isReviewed(e.id);}).length;
+      return '<a class="stage-card '+(s.id==='juicio'?'active':'')+'" href="#etapa/'+s.id+'"><div class="stage-card-top"><span class="stage-marker">'+ico(s.id==='juicio'?'hearing':'layers')+'</span><span class="stage-count">'+entries.length+' actuaciones</span></div><h3>'+esc(s.label)+'</h3><p class="stage-desc">'+esc(s.description)+'</p><div class="stage-progress"><span style="width:'+(entries.length?done/entries.length*100:0)+'%"></span></div><span class="stage-review">'+done+' de '+entries.length+' revisadas</span></a>';
+    }).join('')+'</div>';
+  }
+  function overview(){
+    const reviewed=data.events.filter(function(e){return isReviewed(e.id);}).length;
+    return heading('MESA DEL CASO','Todo el expediente, a la vista.','Recorre sus etapas y vuelve a cada fuente cuando la necesites.',button('Preparar audiencia','hearing',null,'primary','hearing'))+
+      '<section class="hero"><div class="hero-copy">'+demoPill()+'<h2 class="hero-title">'+esc(data.case.title)+'</h2><p>'+esc(data.case.summary)+'</p><div class="hero-facts"><div class="hero-fact"><span>EXPEDIENTE</span><strong>'+esc(data.case.id)+'</strong></div><div class="hero-fact"><span>PERSONAS VINCULADAS</span><strong>'+data.case.parties.length+' registros</strong></div><div class="hero-fact"><span>ORGANIZACIÓN</span><strong>'+data.stages.length+' etapas</strong></div></div></div><div class="hero-aside"><div class="hero-kicker">PREGUNTA CENTRAL</div><p>'+esc(data.case.centralQuestion||'Define la pregunta que guía la revisión del expediente.')+'</p><a href="#documentos" class="hero-link">Revisar las actuaciones '+ico('file')+'</a></div></section>'+
+      '<section class="stats-grid" aria-label="Resumen del expediente">'+[
+        ['file','Actuaciones',data.events.length,'Fuentes organizadas por etapa'],
+        ['people','Personas',data.case.parties.length,'Vinculadas a las actuaciones'],
+        ['check','Revisadas',reviewed,'Marcadas por ti'],
+        ['note','Notas',Object.values(data.notes).filter(function(n){return n.trim();}).length,'En este navegador']
+      ].map(function(s){return '<div class="stat"><span class="stat-icon">'+ico(s[0])+'</span><div><span class="stat-label">'+s[1]+'</span><strong class="stat-value">'+s[2]+'</strong><span class="stat-note">'+s[3]+'</span></div></div>';}).join('')+'</section>'+
+      '<section><div class="section-heading"><div><h2>El recorrido del expediente</h2><p class="muted">Entra a una etapa para leer sus actuaciones.</p></div><a href="#cronologia" class="text-link">Ver cronología</a></div>'+stageCards()+'</section>'+
+      '<div class="grid-two"><section class="panel"><div class="panel-header"><h2>Actuaciones de juicio oral</h2><a href="#etapa/juicio" class="text-link">Ver todas</a></div><div class="panel-body event-list">'+sorted(data.events.filter(function(e){return e.stage==='juicio';})).slice(0,3).map(function(e){return eventCard(e,true);}).join('')+'</div></section><section class="panel"><div class="panel-header"><h2>Puntos para revisar</h2>'+tag('Mesa de trabajo','amber')+'</div><div class="panel-body">'+(data.case.pending.length?data.case.pending.slice(0,3).map(function(t){return '<div class="pending-item"><span>'+ico('search')+'</span><p>'+esc(t)+'</p></div>';}).join(''):'<p class="muted">Agrega los puntos de revisión en tus notas.</p>')+'<a href="#notas" class="text-link">Abrir mis notas</a></div></section></div>';
+  }
+  function stagePage(){
+    const s=stage(state.stage)||data.stages[0];const entries=sorted(data.events.filter(function(e){return e.stage===s.id;}));
+    return heading('RECORRIDO PROCESAL',s.label,s.description,button('Agregar actuación','add',s.id,'secondary','plus')+(s.id==='juicio'?button('Abrir guion','hearing',null,'primary','hearing'):''))+
+      '<div class="stage-pills">'+data.stages.map(function(t){return '<a href="#etapa/'+t.id+'" class="chip '+(s.id===t.id?'selected':'')+'">'+esc(t.label)+'</a>';}).join('')+'</div>'+
+      '<div class="section-heading"><h2>'+entries.length+' actuaciones en esta etapa</h2><span class="muted">Orden cronológico</span></div><div class="event-list">'+(entries.length?entries.map(function(e){return eventCard(e,false);}).join(''):empty('Todavía no hay actuaciones','Agrega el primer documento de esta etapa.'))+'</div>';
+  }
+  function empty(title,desc){return '<div class="empty-state">'+ico('search')+'<h3>'+esc(title)+'</h3><p>'+esc(desc)+'</p></div>';}
+  function timelinePage(){
+    return heading('SECUENCIA DEL CASO','Cronología del expediente','Las fechas de las actuaciones, en una sola secuencia.',button('Imprimir vista','print',null,'secondary','printer'))+
+      '<div class="filters"><label class="field"><span class="field-label">Etapa</span><select class="field-control" id="timeline-stage"><option value="">Todas las etapas</option>'+data.stages.map(function(s){return '<option value="'+s.id+'"'+(state.docStage===s.id?' selected':'')+'>'+esc(s.label)+'</option>';}).join('')+'</select></label><p class="muted">Selecciona una actuación para consultar su contenido.</p></div><div class="timeline">'+sorted(data.events.filter(function(e){return !state.docStage||e.stage===state.docStage;})).map(function(e){return '<article class="timeline-item"><div class="timeline-date"><strong>'+esc(date(e.date,true))+'</strong><span>'+e.date.slice(0,4)+'</span></div><div class="timeline-line"><span class="event-dot"></span></div><div class="timeline-body"><div class="event-meta">'+tag(stage(e.stage).label,e.stage==='juicio'?'green':'')+'<span>'+esc(e.id)+'</span></div><h3><button type="button" class="text-button" data-action="read" data-id="'+esc(e.id)+'">'+esc(e.title)+'</button></h3><p>'+esc(e.summary)+'</p><div class="record-footer"><span>Folios '+esc(e.folio)+'</span>'+button('Leer actuación','read',e.id,'secondary small')+'</div></div></article>';}).join('')+'</div>';
+  }
+  function recordsPage(){
+    const types=Array.from(new Set(data.events.map(function(e){return e.type;}))).sort();
+    const rows=sorted(data.events.filter(function(e){return (!state.docStage||e.stage===state.docStage)&&(!state.type||e.type===state.type);}));
+    return heading('FUENTES DEL EXPEDIENTE','Actuaciones y documentos','Cada ficha conserva su referencia, contenido y vínculos.',button('Agregar actuación','add',state.docStage,'primary','plus'))+
+      '<div class="filters"><label class="field"><span class="field-label">Etapa</span><select class="field-control" id="records-stage"><option value="">Todas las etapas</option>'+data.stages.map(function(s){return '<option value="'+s.id+'"'+(state.docStage===s.id?' selected':'')+'>'+esc(s.label)+'</option>';}).join('')+'</select></label><label class="field"><span class="field-label">Tipo de actuación</span><select class="field-control" id="records-type"><option value="">Todos los tipos</option>'+types.map(function(t){return '<option value="'+esc(t)+'"'+(state.type===t?' selected':'')+'>'+esc(t)+'</option>';}).join('')+'</select></label><span class="filter-count">'+rows.length+' resultados</span></div>'+
+      '<div class="records-grid">'+(rows.length?rows.map(function(e){return '<article class="record-card"><div class="record-top"><span class="record-icon">'+ico('file')+'</span>'+eventTag(e)+'</div><div class="record-info"><span class="eyebrow">'+esc(stage(e.stage).label)+' · '+esc(e.id)+'</span><h3><button type="button" class="text-button" data-action="read" data-id="'+esc(e.id)+'">'+esc(e.title)+'</button></h3><p>'+esc(e.summary)+'</p><div class="event-meta">'+esc(e.person)+'</div></div><div class="record-footer"><span>'+esc(date(e.date,true))+' · Folios '+esc(e.folio)+'</span>'+button('Leer','read',e.id,'secondary small')+'</div></article>';}).join(''):empty('No hay coincidencias','Prueba con otra etapa o tipo de actuación.'))+'</div>';
+  }
+  function corpus(e){return [e.id,e.title,e.person,e.folio,e.type,e.summary,e.excerpt,stage(e.stage).label].concat(e.fullText,e.issues).join(' ');}
+  function searchResults(q){
+    const nq=norm(q).trim();if(!nq)return [];
+    const stop=new Set(['que','quien','cual','como','donde','sobre','los','las','del','una','unos','unas','con','por','para','en','el','la','de','y']);
+    const terms=nq.replace(/[¿?¡!,;:.]/g,' ').split(/\s+/).filter(function(t){return t&&!stop.has(t);});
+    return data.events.map(function(e){const text=norm(corpus(e));const match=text.includes(nq)||terms.length&&terms.every(function(t){return text.includes(t);});let score=0;if(match){score=1+(norm(e.title).includes(nq)?8:0)+(norm(e.person).includes(nq)?10:0)+(norm(e.excerpt).includes(nq)?5:0);}return {e:e,score:score};}).filter(function(r){return r.score>0;}).sort(function(a,b){return b.score-a.score||a.e.date.localeCompare(b.e.date);}).map(function(r){return r.e;});
+  }
+  function searchPage(){
+    return heading('CONSULTA DOCUMENTAL','Buscar en todo el expediente','Encuentra coincidencias en títulos, personas, folios y textos.')+
+      '<form id="search-form" class="search-bar">'+ico('search')+'<input class="search-input" type="search" id="global-query" aria-label="Término o frase para buscar en todo el expediente" placeholder="Prueba con un nombre, una frase o un folio…" value="'+esc(state.query)+'" autocomplete="off"><button class="button primary" type="submit">Buscar</button></form>'+
+      '<div class="search-suggestions"><span class="muted">Explora:</span>'+['Testigo A','visibilidad','19:55'].map(function(t){return '<button class="chip" type="button" data-action="suggest" data-query="'+esc(t)+'">'+esc(t)+'</button>';}).join('')+'</div><p class="notice-inline">Búsqueda por coincidencias de texto en todas las etapas. Cada resultado permite abrir su fuente.</p><div id="search-results"></div>';
+  }
+  function updateSearch(){
+    const target=$('search-results');if(!target)return;
+    if(!state.query.trim()){target.innerHTML=empty('¿Qué necesitas encontrar?','Escribe un término o una frase. También puedes buscar por persona o folio.');return;}
+    const rows=searchResults(state.query);
+    target.innerHTML='<div class="section-heading"><h2>'+rows.length+' '+(rows.length===1?'actuación encontrada':'actuaciones encontradas')+'</h2><span class="muted">Todas las etapas</span></div>'+ (rows.length?rows.map(function(e){
+      const terms=norm(state.query).split(/\s+/);const text=e.fullText.find(function(p){return terms.some(function(t){return t.length>2&&norm(p).includes(t);});})||e.excerpt||e.summary;
+      return '<article class="search-result"><div class="event-meta">'+tag(stage(e.stage).label)+'<span>'+esc(e.id)+'</span><span>Folios '+esc(e.folio)+'</span></div><h3><button type="button" class="text-button" data-action="read" data-id="'+esc(e.id)+'">'+esc(e.title)+'</button></h3><p>'+esc(text.length>400?text.slice(0,397)+'…':text)+'</p><div class="record-footer"><span>'+esc(e.person)+' · '+esc(date(e.date,true))+'</span>'+button('Abrir fuente','read',e.id,'secondary small')+'</div></article>';
+    }).join(''):empty('No encontramos esa expresión','Prueba con menos palabras, el nombre de una persona o un folio. La búsqueda no genera respuestas de inteligencia artificial.'));
+  }
+  function noteEditor(key,label){
+    return '<label class="field"><span class="field-label">'+esc(label)+'</span><textarea class="notes-area" data-note-key="'+esc(key)+'" rows="5" placeholder="Escribe aquí tus observaciones…">'+esc(data.notes[key]||'')+'</textarea></label><div class="save-state" data-save-key="'+esc(key)+'">'+(storageOK?'Notas en este navegador · incluidas al exportar':'Guardado local no disponible · exporta una copia para conservar tus notas')+'</div>';
+  }
+  function hearingPage(){
+    const current=data.hearing.find(function(h){return h.id===state.hearing;})||data.hearing[0];
+    if(!current)return heading('PREPARACIÓN DEL JUICIO','Guion de audiencia','Agrega bloques de guion al importar tu expediente.')+empty('Aún no hay guion','Puedes consultar las actuaciones de juicio oral desde el menú.');
+    state.hearing=current.id;
+    return heading('CENTRO DEL EXPEDIENTE','Guion de audiencia','Tus intervenciones y sus fuentes, en el mismo lugar.','<div class="font-controls" role="group" aria-label="Tamaño de lectura">'+button('A−','font-down',null,'secondary small')+button('A+','font-up',null,'secondary small')+'</div>'+button('Editar bloque','edit-hearing',current.id,'secondary','note')+button(state.focus?'Salir de modo audiencia':'Modo audiencia','focus',null,'secondary','focus')+button('Imprimir vista','print',null,'secondary','printer'))+
+      (data.case.isDemo?'<div class="callout compact-callout"><strong>Guion ficticio de demostración.</strong><span>Las intervenciones ilustran la navegación y deben sustituirse por el contenido del caso.</span></div>':'')+
+      '<div class="hearing-layout"><nav class="hearing-tabs" aria-label="Bloques de audiencia">'+data.hearing.map(function(h){return '<button type="button" class="hearing-tab '+(h.id===current.id?'active':'')+'" data-action="hearing-tab" data-id="'+esc(h.id)+'"'+(h.id===current.id?' aria-current="true"':'')+'><span>'+ico(h.id==='apertura'||h.id==='clausura'?'hearing':h.id==='declaraciones'?'people':'file')+'</span><span>'+esc(h.title)+'</span></button>';}).join('')+'<div class="hearing-side-note">'+ico('file')+'<p>Abre una fuente sin perder el bloque de lectura.</p></div></nav><section class="hearing-content"><div class="reading-block"><div class="reading-label">'+esc(current.subtitle)+'</div><h2>'+esc(current.title)+'</h2>'+current.speakerNotes.map(function(p){return '<p class="reading-note">'+esc(p)+'</p>';}).join('')+'</div><div class="grid-two hearing-support"><section class="panel"><div class="panel-header"><h3>Preguntas de apoyo</h3></div><div class="panel-body"><ul class="question-list">'+current.questions.map(function(q){return '<li>'+esc(q)+'</li>';}).join('')+'</ul></div></section><section class="panel"><div class="panel-header"><h3>Fuentes vinculadas</h3></div><div class="panel-body related-list">'+current.eventIds.map(function(id){const e=byId(id);return '<button type="button" class="reading-source" data-action="read" data-id="'+esc(id)+'">'+ico('file')+'<span><strong>'+esc(e.title)+'</strong><span>Folios '+esc(e.folio)+'</span></span></button>';}).join('')+'</div></section></div><section class="panel"><div class="panel-header"><h3>Notas para este bloque</h3></div><div class="panel-body">'+noteEditor('hearing:'+current.id,'Apuntes de audiencia')+'</div></section></section></div>';
+  }
+  function notesPage(){
+    const other=Object.entries(data.notes).filter(function(p){return p[0]!=='general'&&p[1].trim();});
+    return heading('MESA DE TRABAJO','Mis notas','Observaciones vinculadas al expediente y a sus fuentes.',button('Exportar copia','export',null,'secondary','download'))+
+      '<section class="panel"><div class="panel-header"><h2>Notas generales del caso</h2></div><div class="panel-body">'+noteEditor('general','Lo que necesito recordar')+'</div></section><div class="section-heading"><h2>Notas vinculadas</h2><span class="muted">'+other.length+' '+(other.length===1?'nota':'notas')+'</span></div><div class="records-grid">'+(other.length?other.map(function(p){const hearing=p[0].startsWith('hearing:');const e=hearing?data.hearing.find(function(h){return h.id===p[0].slice(8);}):byId(p[0]);return '<article class="note-card"><span class="eyebrow">'+(hearing?'GUION DE AUDIENCIA':'ACTUACIÓN')+'</span><h3>'+esc(e?e.title:p[0])+'</h3><p>'+esc(p[1])+'</p>'+button('Abrir',hearing?'hearing-tab':'read',hearing?p[0].slice(8):p[0],'secondary small')+'</article>';}).join(''):empty('Tus notas acompañan a las fuentes','Abre una actuación o un bloque del guion para añadir una observación.'))+'</div>';
+  }
+  function render(){
+    renderNav();
+    const names={resumen:'Vista general',etapa:stage(state.stage)?stage(state.stage).label:'Etapas',cronologia:'Cronología',documentos:'Actuaciones',audiencia:'Guion de audiencia',notas:'Mis notas',buscar:'Búsqueda'};
+    $('breadcrumb-title').textContent=names[state.page]||'Vista general';
+    const views={resumen:overview,etapa:stagePage,cronologia:timelinePage,documentos:recordsPage,audiencia:hearingPage,notas:notesPage,buscar:searchPage};
+    $('contenido').innerHTML=(views[state.page]||overview)();
+    document.body.classList.toggle('focus-mode',state.focus&&state.page==='audiencia');
+    document.documentElement.style.setProperty('--reading-size',state.font+'px');
+    $('app-footer').textContent=data.case.isDemo?'Expediente Visual · Demostración con información ficticia · No contiene documentos originales':'Expediente Visual · Datos en este navegador · Exporta una copia para conservar tu trabajo';
+    if(state.page==='buscar')updateSearch();
+  }
+  function route(){
+    const parts=location.hash.replace(/^#/,'').split('/');
+    const valid=['resumen','etapa','cronologia','documentos','audiencia','notas','buscar'];
+    state.page=valid.includes(parts[0])?parts[0]:'resumen';
+    state.stage=stageIds.includes(parts[1])?parts[1]:'preliminar';
+    if(state.page!=='audiencia')state.focus=false;
+    openMenu(false);render();window.scrollTo({top:0,behavior:'auto'});
+    if(state.page==='buscar')setTimeout(function(){if($('global-query'))$('global-query').focus();},20);
+  }
+  function navigate(page){if(location.hash==='#'+page){route();}else location.hash=page;}
+  function openReader(id){
+    const e=byId(id);if(!e)return;
+    if(!state.reader)readerReturn=document.activeElement;
+    state.reader=id;
+    $('reader').innerHTML='<header class="drawer-header"><div><div class="eyebrow">'+esc(e.id)+' · '+esc(stage(e.stage).label)+'</div><h2 class="drawer-title" id="reader-title">'+esc(e.title)+'</h2></div><button type="button" class="icon-button" data-action="close-reader" aria-label="Cerrar actuación">'+ico('close')+'</button></header><div class="drawer-body"><div class="detail-grid">'+[['Fecha',date(e.date)],['Persona',e.person||'No indicada'],['Tipo',e.type],['Folios',e.folio]].map(function(p){return '<div><span class="detail-label">'+esc(p[0])+'</span><strong class="detail-value">'+esc(p[1])+'</strong></div>';}).join('')+'</div><div class="reading-label">'+(data.case.isDemo?'TEXTO FICTICIO DE DEMOSTRACIÓN':'TRANSCRIPCIÓN REGISTRADA')+'</div><section class="summary-box"><h3>Resumen de la actuación</h3><p>'+esc(e.summary)+'</p></section>'+(e.excerpt?'<blockquote class="text-quote">'+esc(e.excerpt)+'</blockquote>':'')+'<section class="document-text"><h3>Contenido de la fuente</h3>'+e.fullText.map(function(p){return '<p>'+esc(p)+'</p>';}).join('')+'</section><div class="tags-row">'+e.issues.map(function(t){return tag(t);}).join('')+'</div>'+(e.relatedIds.length?'<section class="reader-section"><h3>Actuaciones relacionadas</h3><div class="related-list">'+e.relatedIds.map(function(r){const x=byId(r);return '<button type="button" class="reading-source" data-action="read" data-id="'+esc(r)+'">'+ico('file')+'<span><strong>'+esc(x.title)+'</strong><span>'+esc(stage(x.stage).label)+' · '+esc(x.folio)+'</span></span></button>';}).join('')+'</div></section>':'')+'<section class="reader-section">'+noteEditor(e.id,'Mis notas sobre esta actuación')+'</section></div><footer class="drawer-footer"><button type="button" class="button '+(isReviewed(id)?'primary':'secondary')+'" data-action="review" data-id="'+esc(id)+'" aria-pressed="'+isReviewed(id)+'">'+ico('check')+(isReviewed(id)?'Revisada':'Marcar como revisada')+'</button>'+button('Descargar texto','text',id,'secondary small','download')+'</footer>';
+    $('reader-overlay').hidden=false;$('reader-overlay').classList.add('open');$('reader').classList.add('open');document.body.classList.add('dialog-open');
+    $('main').inert=true;$('sidebar').inert=true;
+    $('reader').focus();
+  }
+  function closeReader(){
+    $('reader-overlay').hidden=true;$('reader-overlay').classList.remove('open');$('reader').classList.remove('open');state.reader=null;
+    $('main').inert=false;$('sidebar').inert=false;document.body.classList.remove('dialog-open');
+    if(readerReturn&&readerReturn.isConnected)readerReturn.focus();else $('contenido').focus();
+  }
+  function showModal(title,body,actions){
+    if($('modal-overlay').hidden)modalReturn=document.activeElement;
+    $('modal').innerHTML='<header class="dialog-header"><h2 id="dialog-title">'+esc(title)+'</h2><button class="icon-button" type="button" data-action="close-modal" aria-label="Cerrar">'+ico('close')+'</button></header><div class="dialog-body">'+body+'</div><div class="dialog-actions">'+(actions===undefined?button('Cerrar','close-modal',null,'secondary'):actions)+'</div>';
+    $('modal-overlay').hidden=false;$('modal-overlay').classList.add('open');document.body.classList.add('dialog-open');$('main').inert=true;$('sidebar').inert=true;
+    $('modal').focus();
+  }
+  function closeModal(){
+    $('modal-overlay').hidden=true;$('modal-overlay').classList.remove('open');pendingImport=null;
+    if(!state.reader){$('main').inert=false;$('sidebar').inert=false;document.body.classList.remove('dialog-open');}
+    if(modalReturn&&modalReturn.isConnected)modalReturn.focus();else $('contenido').focus();
+  }
+  function exportDialog(){
+    showModal('Llévate tu expediente','<p>La copia incluye las actuaciones, el guion, tus notas y las marcas de revisión.</p><div class="export-options"><button class="export-option" data-action="export-html" type="button">'+ico('file')+'<span><strong>HTML para abrir en el navegador</strong><span>Un archivo autónomo con toda la vista interactiva.</span></span></button><button class="export-option" data-action="export-json" type="button">'+ico('download')+'<span><strong>Copia de datos</strong><span>Archivo JSON para importar el expediente de nuevo.</span></span></button></div><p class="notice-inline">Las notas del navegador no se transfieren solas. Exporta una copia después de tus cambios.</p>');
+  }
+  function manageDialog(){
+    showModal('Gestionar expediente','<p>Expediente abierto: <strong>'+esc(data.case.id)+' · '+esc(data.case.title)+'</strong>.</p><div class="export-options"><button type="button" class="export-option" data-action="choose-import">'+ico('file')+'<span><strong>Importar una copia</strong><span>Selecciona un archivo JSON exportado por esta aplicación.</span></span></button><button type="button" class="export-option" data-action="export">'+ico('download')+'<span><strong>Exportar mi avance</strong><span>Conserva los datos y las notas antes de cambiar de expediente.</span></span></button><button type="button" class="export-option" data-action="new-case">'+ico('plus')+'<span><strong>Comenzar un expediente vacío</strong><span>Registra los datos del caso y agrega sus actuaciones.</span></span></button></div><p class="notice-inline">Esta versión permite registrar textos e importar copias estructuradas. La extracción automática de PDF y la consulta con IA aún no están conectadas.</p>');
+  }
+  function download(content,name,type){const blob=new Blob([content],{type:type||'text/plain;charset=utf-8'});const a=document.createElement('a');const url=URL.createObjectURL(blob);a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(url);},30000);}
+  function safeJSON(value){return JSON.stringify(value).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026').replace(/\u2028/g,'\\u2028').replace(/\u2029/g,'\\u2029');}
+  function portable(){
+    persist();
+    const copy=document.documentElement.cloneNode(true);
+    copy.querySelector('#case-data').textContent=safeJSON(data);
+    copy.querySelector('#contenido').innerHTML='';
+    copy.querySelector('#main-nav').innerHTML='';
+    copy.querySelector('#reader').innerHTML='';
+    copy.querySelector('#modal').innerHTML='';
+    copy.querySelector('#reader-overlay').hidden=true;
+    copy.querySelector('#modal-overlay').hidden=true;
+    copy.querySelector('#reader').classList.remove('open');
+    copy.querySelector('#reader-overlay').classList.remove('open');
+    copy.querySelector('#modal-overlay').classList.remove('open');
+    copy.querySelector('#mobile-backdrop').hidden=true;
+    copy.querySelector('#main').removeAttribute('inert');
+    copy.querySelector('#sidebar').removeAttribute('inert');
+    copy.querySelector('#sidebar').classList.remove('mobile-open');
+    copy.querySelector('body').className='';
+    copy.querySelector('#toast').className='toast';
+    copy.querySelector('#toast').textContent='';
+    download('<!doctype html>\n'+copy.outerHTML,'Expediente_'+data.case.id+'.html','text/html;charset=utf-8');
+    closeModal();toast('Copia HTML preparada con tus datos y notas.');
+  }
+  function inputField(label,name,value,type,required){return '<label class="field"><span class="field-label">'+esc(label)+'</span><input class="field-control" name="'+name+'" type="'+(type||'text')+'" value="'+esc(value||'')+'"'+(required?' required':'')+'></label>';}
+  function addDialog(stageId){
+    const body='<p>Registra una actuación y pega su contenido. Podrás consultarla por etapa y desde el buscador.</p><form id="add-form"><div class="form-grid">'+inputField('Título','title','','text',true)+'<label class="field"><span class="field-label">Etapa</span><select class="field-control" name="stage">'+data.stages.map(function(s){return '<option value="'+s.id+'"'+(s.id===stageId?' selected':'')+'>'+esc(s.label)+'</option>';}).join('')+'</select></label>'+inputField('Fecha de la actuación','date','','date',true)+inputField('Tipo','type','Declaración','text',true)+inputField('Persona o entidad','person','','text',false)+inputField('Folio o referencia','folio','','text',false)+'</div><label class="field"><span class="field-label">Resumen</span><textarea class="field-control" rows="3" name="summary" required></textarea></label><label class="field"><span class="field-label">Texto de la fuente</span><textarea class="field-control" rows="6" name="fullText" required></textarea></label><p class="notice-inline">El texto se guardará en este navegador. Si trabajas sobre la demo, la actuación formará parte de ese caso ficticio.</p><p id="form-error" role="alert" class="form-error"></p><div class="dialog-actions">'+button('Cancelar','close-modal',null,'secondary')+'<button class="button primary" type="submit">Guardar actuación</button></div></form>';
+    showModal('Agregar actuación',body,'');
+  }
+  function newCaseDialog(){
+    showModal('Nuevo expediente','<p>Abre un expediente vacío. Tu caso actual permanece guardado en este navegador; exporta una copia si deseas conservarlo fuera de este equipo.</p><form id="new-case-form">'+inputField('Identificador (letras, números y guiones)','id','','text',true)+inputField('Nombre del caso','title','','text',true)+'<label class="field"><span class="field-label">Resumen del caso</span><textarea name="summary" class="field-control" rows="3"></textarea></label>'+inputField('Pregunta central de revisión','question','','text',false)+'<p id="form-error" role="alert" class="form-error"></p><div class="dialog-actions">'+button('Cancelar','close-modal',null,'secondary')+'<button type="submit" class="button primary">Crear expediente</button></div></form>','');
+  }
+  function acceptImported(value){
+    persist();data=validate(value);state.query='';state.docStage='';state.type='';state.hearing=data.hearing[0]?data.hearing[0].id:'apertura';const ok=persist();closeModal();navigate('resumen');toast(ok?'Expediente cargado. Las notas y referencias se conservaron.':'Expediente abierto en memoria. Exporta una copia para conservarlo.',!ok);
+  }
+  function editHearingDialog(id){
+    const h=data.hearing.find(function(b){return b.id===id;});if(!h)return;
+    showModal('Editar '+h.title,'<form id="hearing-form" data-block-id="'+esc(id)+'"><label class="field"><span class="field-label">Guion de intervención</span><textarea class="field-control" rows="8" name="speakerNotes" placeholder="Separa cada párrafo con una línea en blanco.">'+esc(h.speakerNotes.join('\n\n'))+'</textarea></label><label class="field"><span class="field-label">Preguntas de apoyo (una por línea)</span><textarea class="field-control" rows="4" name="questions">'+esc(h.questions.join('\n'))+'</textarea></label><fieldset class="source-picker"><legend>Fuentes para consultar durante la intervención</legend>'+sorted(data.events).map(function(e){return '<label><input type="checkbox" name="sources" value="'+esc(e.id)+'"'+(h.eventIds.includes(e.id)?' checked':'')+'><span>'+esc(e.id)+' · '+esc(e.title)+'</span></label>';}).join('')+'</fieldset><p id="form-error" class="form-error" role="alert"></p><div class="dialog-actions">'+button('Cancelar','close-modal',null,'secondary')+'<button type="submit" class="button primary">Guardar bloque</button></div></form>','');
+  }
+  document.addEventListener('click',function(event){
+    const el=event.target.closest('[data-action]');if(!el)return;
+    const a=el.dataset.action,id=el.dataset.id;
+    if(a==='read')openReader(id);
+    else if(a==='close-reader')closeReader();
+    else if(a==='close-modal')closeModal();
+    else if(a==='search')navigate('buscar');
+    else if(a==='hearing')navigate('audiencia');
+    else if(a==='hearing-tab'){state.hearing=id;if(state.page==='audiencia')render();else navigate('audiencia');}
+    else if(a==='focus'){state.focus=!state.focus;render();}
+    else if(a==='font-up'||a==='font-down'){state.font=Math.min(28,Math.max(16,state.font+(a==='font-up'?2:-2)));document.documentElement.style.setProperty('--reading-size',state.font+'px');}
+    else if(a==='print')window.print();
+    else if(a==='manage')manageDialog();
+    else if(a==='export')exportDialog();
+    else if(a==='export-html')portable();
+    else if(a==='export-json'){persist();download(JSON.stringify(data,null,2),'Expediente_'+data.case.id+'.json','application/json;charset=utf-8');closeModal();toast('Copia de datos preparada.');}
+    else if(a==='choose-import'){$('import-file').value='';$('import-file').click();}
+    else if(a==='confirm-import'&&pendingImport){const value=pendingImport;acceptImported(value);}
+    else if(a==='new-case')newCaseDialog();
+    else if(a==='edit-hearing')editHearingDialog(id);
+    else if(a==='add')addDialog(id);
+    else if(a==='suggest'){state.query=el.dataset.query;$('global-query').value=state.query;updateSearch();}
+    else if(a==='review'){data.reviewed=isReviewed(id)?data.reviewed.filter(function(x){return x!==id;}):data.reviewed.concat(id);const ok=persist();const scroll=$('reader').querySelector('.drawer-body').scrollTop;render();openReader(id);$('reader').querySelector('.drawer-body').scrollTop=scroll;if(!ok)toast('La marca está en memoria. Exporta una copia para conservarla.',true);}
+    else if(a==='text'){const e=byId(id);download([data.case.isDemo?'DOCUMENTO FICTICIO DE DEMOSTRACIÓN':'TRANSCRIPCIÓN REGISTRADA',data.case.id,e.id+' · '+e.title,'Fecha: '+e.date,'Folios: '+e.folio,'Persona: '+e.person,'',e.fullText.join('\n\n')].join('\n'),data.case.id+'_'+e.id+'.txt');}
+  });
+  document.addEventListener('input',function(event){
+    const el=event.target;
+    if(el.id==='global-query'){state.query=el.value;updateSearch();}
+    if(el.dataset.noteKey){const k=el.dataset.noteKey;data.notes[k]=el.value;const ok=persist();document.querySelectorAll('[data-save-key]').forEach(function(s){if(s.dataset.saveKey===k)s.textContent=ok?'Guardado en este navegador · incluido al exportar':'No se pudo guardar en este navegador. Exporta una copia para conservar la nota.';});clearTimeout(noteTimer);noteTimer=setTimeout(renderNav,500);}
+  });
+  document.addEventListener('change',function(event){
+    if(event.target.id==='records-stage'||event.target.id==='timeline-stage'){state.docStage=event.target.value;render();}
+    if(event.target.id==='records-type'){state.type=event.target.value;render();}
+  });
+  document.addEventListener('submit',function(event){
+    if(event.target.id==='search-form'){event.preventDefault();state.query=$('global-query').value;updateSearch();}
+    if(event.target.id==='add-form'){
+      event.preventDefault();const f=new FormData(event.target);let n=data.events.length+1;while(byId('ACT-'+String(n).padStart(3,'0')))n++;
+      const e={id:'ACT-'+String(n).padStart(3,'0'),stage:String(f.get('stage')),title:String(f.get('title')).trim(),type:String(f.get('type')).trim(),date:String(f.get('date')),person:String(f.get('person')).trim(),folio:String(f.get('folio')).trim()||'Sin folio',status:'Por revisar',summary:String(f.get('summary')).trim(),excerpt:'',fullText:String(f.get('fullText')).trim().split(/\n\s*\n/),issues:[],relatedIds:[]};
+      try{const next=validate(Object.assign({},data,{events:data.events.concat(e)}));data=next;const ok=persist();closeModal();render();openReader(e.id);toast(ok?'Actuación guardada.':'Actuación en memoria. Exporta una copia para conservarla.',!ok);}catch(err){$('form-error').textContent=err.message;}
+    }
+    if(event.target.id==='new-case-form'){
+      event.preventDefault();const f=new FormData(event.target);
+      try{const next=validate({case:{id:String(f.get('id')).trim(),title:String(f.get('title')).trim(),summary:String(f.get('summary')).trim(),centralQuestion:String(f.get('question')).trim(),isDemo:false,parties:[],milestones:[],pending:[]},stages:data.stages.map(function(s){return {id:s.id,label:s.label,description:'Actuaciones registradas en esta etapa.'};}),events:[],hearing:[{id:'apertura',title:'Alegato de apertura',subtitle:'Borrador de trabajo',speakerNotes:[],questions:[],eventIds:[]},{id:'declaraciones',title:'Declaraciones',subtitle:'Borrador de trabajo',speakerNotes:[],questions:[],eventIds:[]},{id:'pericias',title:'Pericias',subtitle:'Borrador de trabajo',speakerNotes:[],questions:[],eventIds:[]},{id:'documentales',title:'Prueba documental',subtitle:'Borrador de trabajo',speakerNotes:[],questions:[],eventIds:[]},{id:'clausura',title:'Alegato de clausura',subtitle:'Borrador de trabajo',speakerNotes:[],questions:[],eventIds:[]}],notes:{},reviewed:[]});
+      if(next.case.id===data.case.id)throw new Error('Usa un identificador diferente al expediente abierto.');
+      let exists=false;try{exists=!!localStorage.getItem('expediente-visual:v1:'+next.case.id);}catch(storageError){storageOK=false;}
+      if(exists)throw new Error('Ya existe un expediente local con ese identificador. Usa otro.');
+      acceptImported(next);}catch(err){$('form-error').textContent=err.message;}
+    }
+    if(event.target.id==='hearing-form'){
+      event.preventDefault();const f=new FormData(event.target);const id=event.target.dataset.blockId;
+      try{const updated=data.hearing.map(function(h){return h.id!==id?h:Object.assign({},h,{speakerNotes:String(f.get('speakerNotes')).trim().split(/\n\s*\n/).filter(Boolean),questions:String(f.get('questions')).split('\n').map(function(q){return q.trim();}).filter(Boolean),eventIds:f.getAll('sources').map(String)});});data=validate(Object.assign({},data,{hearing:updated}));const ok=persist();closeModal();render();toast(ok?'Guion actualizado.':'Guion en memoria. Exporta una copia para conservarlo.',!ok);}catch(err){$('form-error').textContent=err.message;}
+    }
+  });
+  $('import-file').addEventListener('change',async function(event){
+    const file=event.target.files[0];if(!file)return;
+    try{if(file.size>5*1024*1024)throw new Error('La copia supera el límite de 5 MB.');const incoming=validate(JSON.parse(await file.text()));pendingImport=incoming;showModal('Confirmar importación','<p>Vas a abrir <strong>'+esc(incoming.case.title)+'</strong> ('+esc(incoming.case.id)+').</p><div class="callout"><p>'+incoming.events.length+' actuaciones · '+incoming.hearing.length+' bloques de audiencia · '+Object.values(incoming.notes).filter(function(n){return n.trim();}).length+' notas.</p></div><p>El expediente abierto será sustituido por esta copia. Exporta primero tu avance si quieres conservar ambas versiones.</p>',button('Cancelar','close-modal',null,'secondary')+button('Importar expediente','confirm-import',null,'primary'));pendingImport=incoming;}
+    catch(err){toast('No se importó el archivo. '+(err instanceof SyntaxError?'El JSON no es válido.':err.message),true);}
+  });
+  $('mobile-menu').addEventListener('click',function(){openMenu(!$('sidebar').classList.contains('mobile-open'));});
+  $('mobile-backdrop').addEventListener('click',function(){openMenu(false);});
+  $('reader-overlay').addEventListener('click',function(e){if(e.target===$('reader-overlay'))closeReader();});
+  $('modal-overlay').addEventListener('click',function(e){if(e.target===$('modal-overlay'))closeModal();});
+  document.addEventListener('keydown',function(e){
+    const modal=!$('modal-overlay').hidden?$('modal'):!$('reader-overlay').hidden?$('reader'):null;
+    if(e.key==='Escape'){if(!$('modal-overlay').hidden)closeModal();else if(state.reader)closeReader();else if(state.focus){state.focus=false;render();}else openMenu(false);}
+    if(e.key==='/'&&!modal&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)){e.preventDefault();navigate('buscar');}
+    if(e.key==='Tab'&&modal){const all=Array.from(modal.querySelectorAll('button,a[href],input,textarea,select,[tabindex="0"]')).filter(function(x){return !x.disabled&&x.offsetParent!==null;});const first=all[0],last=all[all.length-1];if(!first){e.preventDefault();return;}if(e.shiftKey&&(document.activeElement===first||document.activeElement===modal)){e.preventDefault();last.focus();}else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===modal)){e.preventDefault();first.focus();}}
+  });
+  window.addEventListener('hashchange',route);
+  route();
+}());
+</script>
+</body>
+</html>

@@ -1,0 +1,275 @@
+{
+  "case": {
+    "id": "DEMO-001",
+    "title": "Incidente en el almacén",
+    "subtitle": "Caso ficticio para explorar un expediente por etapas",
+    "summary": "En esta demostración se comparan versiones sobre el ingreso de una persona a un almacén y el momento en que se advirtió la falta de un equipo. Las declaraciones, el registro de acceso y una grabación presentan diferencias de horario y de visibilidad. Ninguna versión se muestra como un hecho probado.",
+    "centralQuestion": "¿Qué permiten establecer las fuentes sobre la hora de ingreso y la identificación de la persona observada?",
+    "parties": [
+      {"name": "Investigado A", "role": "Persona mencionada en las versiones; identidad ficticia"},
+      {"name": "Testigo A", "role": "Observación desde el patio del almacén"},
+      {"name": "Testigo B", "role": "Atención en la recepción del almacén"},
+      {"name": "Perito A", "role": "Revisión técnica de la grabación de demostración"}
+    ],
+    "milestones": [
+      {"label": "Hecho referido", "value": "10 feb. 2026 · fecha ficticia"},
+      {"label": "Actuaciones", "value": "16 registros de demostración"},
+      {"label": "Organización", "value": "4 etapas configurables"},
+      {"label": "Última actuación", "value": "12 oct. 2026 · cierre de la demostración"}
+    ],
+    "pending": [
+      "Contrastar la hora aproximada del Testigo A con el registro de recepción, sin asumir que sus relojes estaban sincronizados.",
+      "Distinguir lo que muestra la grabación de las inferencias sobre la identidad de la persona.",
+      "Comparar la primera declaración del Testigo A con sus precisiones posteriores en juicio.",
+      "Sustituir este caso ficticio por documentos reales revisados antes de cualquier uso profesional."
+    ]
+  },
+  "stages": [
+    {"id": "preliminar", "label": "Preliminar", "description": "Primeras versiones y fuentes reunidas en el caso ficticio."},
+    {"id": "preparatoria", "label": "Preparatoria", "description": "Ampliaciones y contrastes entre declaraciones, registro y grabación."},
+    {"id": "intermedia", "label": "Intermedia", "description": "Organización de los documentos y temas propuestos para la audiencia."},
+    {"id": "juicio", "label": "Juicio oral", "description": "Sesiones, declaraciones y guía de lectura para seguir la demostración."}
+  ],
+  "events": [
+    {
+      "id": "ACT-001", "stage": "preliminar", "title": "Reporte inicial del incidente", "type": "Reporte", "date": "2026-02-11", "person": "Recepción del almacén", "folio": "DEMO · 001–002", "status": "Registrado",
+      "summary": "El reporte sitúa la detección de la falta de un equipo al cierre del almacén. No identifica por sí mismo a la persona que habría retirado el objeto.",
+      "excerpt": "Al revisar el inventario al cierre, se advirtió que un equipo no estaba en su ubicación habitual. La hora exacta de su retiro no fue observada.",
+      "fullText": [
+        "DOCUMENTO FICTICIO DE DEMOSTRACIÓN. El contenido, las personas y los folios fueron creados únicamente para mostrar la navegación de esta aplicación.",
+        "La recepción del almacén dejó un reporte sobre una diferencia advertida al cierre del 10 de febrero de 2026. Un equipo de prueba no se encontraba en el espacio donde normalmente permanecía. El reporte no incorpora un inventario firmado de apertura.",
+        "Se consigna que hubo movimientos de personas por el acceso lateral durante la tarde. El documento no precisa cuál de esos movimientos se relaciona con el equipo ni señala haber observado su retiro.",
+        "Como fuentes para revisar se mencionan un cuaderno de recepción, una grabación y las versiones de dos personas. Las referencias temporales se registran como aproximaciones pendientes de contraste."
+      ],
+      "issues": ["Secuencia del incidente", "Alcance del reporte", "Hora no determinada"], "relatedIds": ["ACT-002", "ACT-003", "ACT-004"]
+    },
+    {
+      "id": "ACT-002", "stage": "preliminar", "title": "Primera declaración del Testigo A", "type": "Declaración", "date": "2026-02-12", "person": "Testigo A", "folio": "DEMO · 003–005", "status": "Por revisar",
+      "summary": "El Testigo A refiere haber visto una figura cerca del acceso lateral alrededor de las 19:40. La declaración inicial deja pendiente precisar la iluminación y el origen de esa hora.",
+      "excerpt": "Serían aproximadamente las 19:40. Vi a una persona cerca del acceso lateral; llevaba una prenda oscura y pensé que podía ser Investigado A.",
+      "fullText": [
+        "DECLARACIÓN FICTICIA DE DEMOSTRACIÓN. Este texto no corresponde a una persona ni a una actuación real.",
+        "Testigo A refiere: “Estaba en el patio, a cierta distancia de la puerta lateral. Serían aproximadamente las 19:40. Vi a una persona cerca del acceso; llevaba una prenda oscura y pensé que podía ser Investigado A”.",
+        "En esta primera versión se indica que había poca luz en el patio, pero no se describe con precisión qué partes del rostro podían verse. Tampoco se establece si la persona llevaba un objeto.",
+        "El registro deja sin desarrollar la fuente de la hora aproximada y el grado de seguridad de la identificación. Esos puntos se mantienen separados de la observación de una figura junto a la puerta."
+      ],
+      "issues": ["Hora aproximada", "Visibilidad", "Identificación"], "relatedIds": ["ACT-004", "ACT-005", "ACT-013"]
+    },
+    {
+      "id": "ACT-003", "stage": "preliminar", "title": "Registro de acceso de recepción", "type": "Documento", "date": "2026-02-13", "person": "Testigo B", "folio": "DEMO · 006–007", "status": "Registrado",
+      "summary": "Una anotación consigna las 19:55 y el nombre de Investigado A. El documento no indica si la hora corresponde a la llegada, al registro escrito o a otro momento.",
+      "excerpt": "19:55 — Investigado A — consulta en recepción. La anotación no contiene hora de salida ni referencia al acceso lateral.",
+      "fullText": [
+        "DOCUMENTO FICTICIO DE DEMOSTRACIÓN. Se representa un cuaderno de recepción inventado; no se adjunta una imagen de un registro real.",
+        "La hoja contiene una anotación del 10 de febrero: “19:55 — Investigado A — consulta en recepción”. No hay una columna separada para el momento de escribir la anotación ni para el reloj utilizado.",
+        "El registro no consigna una hora de salida. Tampoco describe la ropa de la persona ni informa de un desplazamiento por la puerta lateral.",
+        "La presencia de un nombre en el cuaderno se presenta como un dato documental para contrastar. Su correspondencia con la figura descrita por Testigo A no queda establecida por esta anotación."
+      ],
+      "issues": ["Registro de acceso", "Diferencia de horarios", "Alcance documental"], "relatedIds": ["ACT-005", "ACT-007", "ACT-015"]
+    },
+    {
+      "id": "ACT-004", "stage": "preliminar", "title": "Descripción inicial de la grabación", "type": "Acta de revisión", "date": "2026-02-14", "person": "Equipo de revisión", "folio": "DEMO · 008–010", "status": "Por revisar",
+      "summary": "La descripción señala una figura junto al acceso lateral cuando el contador marca 19:46. La imagen de demostración no permite una identificación facial.",
+      "excerpt": "En el contador 19:46 se aprecia una figura próxima a la puerta. El rostro no se distingue y la correspondencia del contador con la hora real no ha sido comprobada.",
+      "fullText": [
+        "ACTA FICTICIA DE DEMOSTRACIÓN. La grabación se describe como recurso narrativo; no existe un archivo audiovisual asociado en esta muestra.",
+        "Se describe una secuencia en la que una figura aparece cerca de la puerta lateral del almacén. El contador visible indica 19:46. La toma es distante y presenta un área oscura junto al acceso.",
+        "La descripción inicial no permite reconocer el rostro ni afirmar que la figura sea Investigado A. Tampoco establece de manera concluyente si lleva un objeto en las manos.",
+        "El contador se conserva como dato mostrado por la fuente. Su sincronización con un reloj de referencia queda pendiente de revisión técnica y no se utiliza para corregir otras versiones."
+      ],
+      "issues": ["Grabación", "Reloj de cámara", "Límite de identificación"], "relatedIds": ["ACT-002", "ACT-006", "ACT-014"]
+    },
+    {
+      "id": "ACT-005", "stage": "preparatoria", "title": "Ampliación del Testigo B", "type": "Declaración", "date": "2026-03-03", "person": "Testigo B", "folio": "DEMO · 011–013", "status": "Registrado",
+      "summary": "El Testigo B explica que la anotación de las 19:55 se hizo después de una consulta en recepción. No puede precisar cuánto tiempo había pasado.",
+      "excerpt": "Anoté las 19:55 cuando terminé de atender. No recuerdo si escribí inmediatamente después ni puedo precisar la hora de llegada.",
+      "fullText": [
+        "DECLARACIÓN FICTICIA DE DEMOSTRACIÓN. Los diálogos fueron redactados para ilustrar la consulta de fuentes relacionadas.",
+        "Testigo B refiere que atendió una consulta en recepción y después realizó la anotación del cuaderno. Explica: “Anoté las 19:55 cuando terminé de atender. No recuerdo si escribí inmediatamente después”.",
+        "La persona declara que utilizó el reloj de la pared. No recuerda haberlo comparado ese día con un teléfono o con el reloj de la cámara.",
+        "El Testigo B afirma que no observó el acceso lateral durante esa atención. Su versión precisa el contexto de la anotación, pero no determina la hora de la figura descrita en el patio."
+      ],
+      "issues": ["Momento de anotación", "Relojes distintos", "Campo de observación"], "relatedIds": ["ACT-002", "ACT-003", "ACT-015"]
+    },
+    {
+      "id": "ACT-006", "stage": "preparatoria", "title": "Informe técnico de la grabación", "type": "Informe pericial", "date": "2026-04-14", "person": "Perito A", "folio": "DEMO · 014–018", "status": "Registrado",
+      "summary": "El informe describe límites de resolución e iluminación. Una comprobación posterior detectó cuatro minutos de diferencia, sin acreditar que esa diferencia existiera el día del incidente.",
+      "excerpt": "La comprobación posterior del reloj no permite trasladar automáticamente su diferencia de cuatro minutos al momento de los hechos referidos.",
+      "fullText": [
+        "INFORME FICTICIO DE DEMOSTRACIÓN. No se ha analizado una grabación real y este contenido no constituye una pericia.",
+        "Perito A describe que la zona lateral de la imagen tiene bajo contraste y que la figura ocupa pocos detalles de la toma. Esas condiciones limitan las observaciones posibles sobre rasgos e identidad.",
+        "El informe registra que, en una comprobación realizada el 2 de abril de 2026, el reloj del equipo difería cuatro minutos de la referencia usada. No se cuenta con un historial de ajustes o de sincronización del aparato.",
+        "La diferencia observada en abril no permite corregir de forma automática el contador de febrero. El informe conserva por separado el contador mostrado, las condiciones de la imagen y las cuestiones que no pueden establecerse."
+      ],
+      "issues": ["Calidad de imagen", "Diferencia de reloj", "Límites de la pericia"], "relatedIds": ["ACT-004", "ACT-008", "ACT-014"]
+    },
+    {
+      "id": "ACT-007", "stage": "preparatoria", "title": "Versión de Investigado A", "type": "Declaración", "date": "2026-04-22", "person": "Investigado A", "folio": "DEMO · 019–021", "status": "Registrado",
+      "summary": "Investigado A refiere una consulta en recepción, niega haber ingresado por el lateral y no fija una hora exacta. Su versión se mantiene identificada como declaración de parte.",
+      "excerpt": "Fui a recepción para hacer una consulta. No recuerdo la hora exacta y niego haber entrado por la puerta lateral o retirado un equipo.",
+      "fullText": [
+        "DECLARACIÓN FICTICIA DE DEMOSTRACIÓN. El identificador Investigado A representa un personaje inventado y no una persona real.",
+        "Investigado A refiere haber acudido a recepción el 10 de febrero para realizar una consulta. Explica que no conservó un registro propio de la hora y que su estimación depende de lo que recuerda de esa tarde.",
+        "La persona niega haber ingresado por la puerta lateral y niega haber retirado el equipo mencionado en el reporte inicial. La aplicación muestra estas afirmaciones como su versión, sin adoptarlas como conclusión.",
+        "Esta declaración se vincula al cuaderno de recepción y a las observaciones de los testigos para facilitar la comparación. La relación entre las fuentes no implica que sus contenidos coincidan."
+      ],
+      "issues": ["Versión de parte", "Ingreso lateral", "Hora no precisada"], "relatedIds": ["ACT-001", "ACT-002", "ACT-003", "ACT-008"]
+    },
+    {
+      "id": "ACT-008", "stage": "preparatoria", "title": "Cuadro de puntos por contrastar", "type": "Documento de trabajo", "date": "2026-06-18", "person": "Equipo del caso", "folio": "DEMO · 022–024", "status": "Por revisar",
+      "summary": "Se ordenan tres referencias horarias y las preguntas sobre visibilidad. El cuadro remite a las fuentes y no propone una hora unificada ni una conclusión sobre identidad.",
+      "excerpt": "19:40 es una estimación testimonial; 19:46 es un contador de grabación; 19:55 es una anotación de recepción. Sus significados deben verificarse por separado.",
+      "fullText": [
+        "DOCUMENTO DE TRABAJO FICTICIO. Esta síntesis es una ayuda de navegación de la demostración y no una fuente independiente de los hechos.",
+        "El cuadro distingue tres referencias: aproximadamente 19:40 en la primera declaración del Testigo A, 19:46 en el contador descrito de la grabación y 19:55 en el cuaderno de recepción.",
+        "Las fuentes no describen necesariamente el mismo acontecimiento ni utilizan un reloj común. El cuadro conserva esa diferencia y remite a cada documento antes de cualquier comparación.",
+        "Sobre la identificación, se plantea revisar distancia, luz, duración de la observación y rasgos efectivamente vistos. Se incluye la negativa de Investigado A como una versión separada. No se atribuye autoría ni se resuelve la discrepancia."
+      ],
+      "issues": ["Comparación de fuentes", "Horarios", "Visibilidad e identidad"], "relatedIds": ["ACT-002", "ACT-003", "ACT-004", "ACT-005", "ACT-006", "ACT-007"]
+    },
+    {
+      "id": "ACT-009", "stage": "intermedia", "title": "Relación de fuentes propuestas", "type": "Relación documental", "date": "2026-07-10", "person": "Equipo del caso", "folio": "DEMO · 025–027", "status": "Registrado",
+      "summary": "La relación organiza testimonios, informe y documentos para la audiencia ficticia. Cada elemento mantiene su identificador y sus folios de demostración.",
+      "excerpt": "Se propone revisar la observación del Testigo A, el contexto del cuaderno de recepción y los límites técnicos de la grabación.",
+      "fullText": [
+        "RELACIÓN FICTICIA DE DEMOSTRACIÓN. Los rótulos procesales son categorías de esta muestra y no reproducen un acto de un tribunal.",
+        "Se relacionan la declaración del Testigo A y la ampliación del Testigo B para revisar la observación del patio y el registro de recepción. Los documentos conservan sus folios ficticios para permitir su consulta.",
+        "También se relacionan el reporte inicial, el cuaderno y el informe de Perito A. Se propone que cada fuente se examine con sus límites de tiempo, contenido y alcance.",
+        "La lista no convierte lo propuesto en un hecho acreditado. El siguiente registro recoge los temas pendientes de precisión dentro del recorrido de demostración."
+      ],
+      "issues": ["Organización de fuentes", "Trazabilidad", "Temas de audiencia"], "relatedIds": ["ACT-002", "ACT-003", "ACT-005", "ACT-006", "ACT-010", "ACT-011"]
+    },
+    {
+      "id": "ACT-010", "stage": "intermedia", "title": "Observaciones sobre horario y visibilidad", "type": "Documento de trabajo", "date": "2026-07-17", "person": "Equipo del caso", "folio": "DEMO · 028–029", "status": "Por revisar",
+      "summary": "Se registran cuestiones para aclarar antes de la audiencia: origen de cada hora, alcance de la revisión técnica y diferencia entre ver una figura e identificarla.",
+      "excerpt": "La guía deberá mostrar por separado observación, recuerdo e inferencia, conservando el enlace a la fuente de cada afirmación.",
+      "fullText": [
+        "NOTA FICTICIA DE DEMOSTRACIÓN. El documento contiene preguntas de lectura, sin sostener una posición jurídica sobre un caso real.",
+        "Respecto de la hora, se propone preguntar qué acontecimiento describe cada registro, cuándo fue anotado y qué reloj se utilizó. Las tres referencias temporales se conservarán visibles sin normalizarlas.",
+        "Respecto de la observación, se propone aclarar qué rasgos pudo ver Testigo A y qué información recibió después. La guía separa expresamente el recuerdo directo de cualquier inferencia posterior.",
+        "Se mantiene pendiente preguntar a Perito A si su comprobación de abril puede extenderse a febrero. El documento no anticipa la respuesta ni modifica el informe técnico."
+      ],
+      "issues": ["Preguntas pendientes", "Observación e inferencia", "Sincronización"], "relatedIds": ["ACT-008", "ACT-009", "ACT-013", "ACT-014"]
+    },
+    {
+      "id": "ACT-011", "stage": "intermedia", "title": "Relación admitida en la simulación", "type": "Registro de organización", "date": "2026-08-05", "person": "Coordinación de audiencia", "folio": "DEMO · 030–032", "status": "Admitido",
+      "summary": "El registro fija qué fuentes se mostrarán durante las sesiones de demostración. La etiqueta “Admitido” describe únicamente el estado ficticio del ejemplo.",
+      "excerpt": "Para esta simulación se organizarán cinco bloques: apertura, declaraciones, explicación técnica, documentos y clausura.",
+      "fullText": [
+        "REGISTRO FICTICIO DE DEMOSTRACIÓN. No es una resolución judicial. El estado Admitido es un dato de ejemplo para probar filtros y navegación.",
+        "El recorrido de la audiencia incluye apertura, declaración del Testigo A, explicación del Perito A, revisión documental y clausura. La declaración previa del Testigo B se conserva como fuente vinculada a la revisión del cuaderno.",
+        "Cada bloque remitirá al documento de origen y al registro de la sesión correspondiente. El propósito es que el lector pueda pasar de un guion de lectura a la fuente que lo respalda.",
+        "La organización de estos bloques no contiene una valoración final de las versiones. Tampoco define reglas procesales aplicables fuera de la demostración."
+      ],
+      "issues": ["Orden de audiencia", "Fuentes vinculadas", "Estado de demostración"], "relatedIds": ["ACT-009", "ACT-012", "ACT-013", "ACT-014", "ACT-015", "ACT-016"]
+    },
+    {
+      "id": "ACT-012", "stage": "juicio", "title": "Apertura — sesión 1", "type": "Sesión de audiencia", "date": "2026-10-01", "person": "Equipo del caso", "folio": "DEMO · 033–035", "status": "Registrado",
+      "summary": "La sesión presenta los temas de comparación y las fuentes. El guion identifica expresamente las cuestiones abiertas, sin proponer una conclusión sobre responsabilidad.",
+      "excerpt": "Esta demostración seguirá dos preguntas: qué significa cada referencia horaria y qué pudo observarse realmente desde el patio.",
+      "fullText": [
+        "BORRADOR FICTICIO DE GUION DE AUDIENCIA. Se creó para demostrar el modo de lectura de la aplicación; no corresponde a un alegato real.",
+        "Apertura del recorrido: “Esta demostración seguirá dos preguntas: qué significa cada referencia horaria y qué pudo observarse realmente desde el patio. Cada afirmación podrá contrastarse con su fuente”.",
+        "El guion presenta el reporte, las declaraciones y el informe técnico como materiales distintos. Se señala que sus horarios no han sido convertidos a un reloj común y que esa operación exigiría información adicional.",
+        "La vista de juicio permite abrir cada documento desde el bloque de lectura. Los espacios de conclusiones se mantienen como tareas de revisión y no se completan con afirmaciones de culpabilidad o inocencia."
+      ],
+      "issues": ["Guion de apertura", "Preguntas centrales", "Fuentes"], "relatedIds": ["ACT-008", "ACT-011", "ACT-013", "ACT-014", "ACT-015"]
+    },
+    {
+      "id": "ACT-013", "stage": "juicio", "title": "Declaración del Testigo A en juicio", "type": "Declaración", "date": "2026-10-05", "person": "Testigo A", "folio": "DEMO · 036–040", "status": "Registrado",
+      "summary": "El Testigo A precisa que estimó la hora a partir de un mensaje anterior y que no vio el rostro con claridad. La aplicación permite comparar estas precisiones con su primera declaración.",
+      "excerpt": "No vi el rostro con claridad. La hora era una estimación porque había recibido un mensaje antes de salir al patio; no miré el teléfono en ese mismo instante.",
+      "fullText": [
+        "TRANSCRIPCIÓN FICTICIA DE DEMOSTRACIÓN. Las preguntas y respuestas ilustran la comparación de dos versiones de una misma persona.",
+        "Pregunta de la simulación: “¿De dónde obtuvo la hora aproximada?”. Testigo A responde: “Había recibido un mensaje antes de salir al patio. No miré el teléfono en ese mismo instante; por eso dije que serían aproximadamente las 19:40”.",
+        "Pregunta de la simulación: “¿Pudo ver el rostro?”. Testigo A responde: “No lo vi con claridad. Vi la figura y la prenda oscura. Pensé que podía ser Investigado A, pero no puedo afirmar que reconocí su rostro”.",
+        "El registro conserva la primera declaración sin sustituirla. La precisión posterior sobre hora y rostro aparece vinculada a los folios DEMO 003–005 para que el lector compare el contenido completo.",
+        "La demostración no decide si estas precisiones refuerzan o debilitan una versión. La valoración queda abierta y cada afirmación se mantiene atribuida al Testigo A."
+      ],
+      "issues": ["Precisión de declaración", "Hora estimada", "Reconocimiento facial no afirmado"], "relatedIds": ["ACT-002", "ACT-004", "ACT-010", "ACT-016"]
+    },
+    {
+      "id": "ACT-014", "stage": "juicio", "title": "Explicación del Perito A — sesión 3", "type": "Declaración pericial", "date": "2026-10-07", "person": "Perito A", "folio": "DEMO · 041–044", "status": "Registrado",
+      "summary": "El Perito A explica por qué la comprobación posterior del reloj no fija la hora real del incidente y mantiene el límite de identificación de la imagen descrita.",
+      "excerpt": "Puedo describir el contador y la calidad de la toma; con los datos de esta muestra no puedo identificar a la persona ni reconstruir el ajuste histórico del reloj.",
+      "fullText": [
+        "TRANSCRIPCIÓN PERICIAL FICTICIA. No se realizó un examen técnico real y las respuestas no deben utilizarse como conclusiones periciales.",
+        "Perito A explica: “El contador es una información que aparece en la fuente. Para convertirlo a una hora externa necesitaría conocer cómo estaba configurado el equipo y si hubo ajustes en el periodo”.",
+        "Al referirse a la diferencia de cuatro minutos observada en abril, aclara que esa prueba solo describe la comprobación posterior. Sin un historial del equipo, no afirma que febrero tuviera la misma diferencia.",
+        "Sobre la figura descrita, el personaje señala que la resolución y la iluminación no permiten una identificación facial. El registro remite al informe inicial para revisar sus observaciones y límites completos."
+      ],
+      "issues": ["Alcance pericial", "Reloj de cámara", "Identificación no establecida"], "relatedIds": ["ACT-004", "ACT-006", "ACT-010", "ACT-016"]
+    },
+    {
+      "id": "ACT-015", "stage": "juicio", "title": "Revisión de documentos — sesión 4", "type": "Sesión documental", "date": "2026-10-09", "person": "Equipo del caso", "folio": "DEMO · 045–048", "status": "Registrado",
+      "summary": "Se ponen en relación el reporte y el cuaderno de recepción con la explicación del Testigo B. La sesión distingue la hora escrita del momento de llegada.",
+      "excerpt": "El cuaderno contiene una anotación a las 19:55. La explicación vinculada indica que se escribió después de atender, sin fijar un intervalo exacto.",
+      "fullText": [
+        "REGISTRO FICTICIO DE DEMOSTRACIÓN. La revisión representa una sesión de lectura documental y no acredita que los documentos existan fuera de esta muestra.",
+        "Se abre el reporte inicial para comprobar que sitúa la detección de la falta del equipo al cierre, sin describir su retiro. Esa limitación se conserva en la ficha del documento.",
+        "A continuación se muestra el cuaderno de recepción y se abre la declaración relacionada del Testigo B. La anotación a las 19:55 y la explicación de que fue realizada después de atender se presentan juntas, sin asignar una hora de llegada calculada.",
+        "La sesión deja visible la diferencia entre texto documental y explicación testimonial. Los enlaces permiten revisar ambos materiales por separado y volver al guion de audiencia."
+      ],
+      "issues": ["Documento y explicación", "Hora de anotación", "Lectura de fuentes"], "relatedIds": ["ACT-001", "ACT-003", "ACT-005", "ACT-016"]
+    },
+    {
+      "id": "ACT-016", "stage": "juicio", "title": "Clausura de la demostración", "type": "Guion de clausura", "date": "2026-10-12", "person": "Equipo del caso", "folio": "DEMO · 049–051", "status": "Por revisar",
+      "summary": "El borrador recapitula lo que dice cada fuente y los puntos que permanecen abiertos. No contiene una decisión ni una conclusión sobre responsabilidad.",
+      "excerpt": "La presentación termina con una comparación de fuentes: tres referencias temporales de distinto origen y límites expresos sobre la identificación.",
+      "fullText": [
+        "BORRADOR FICTICIO DE CLAUSURA. Este texto es un recurso de presentación, no un alegato, una recomendación jurídica ni una decisión real.",
+        "El recorrido reúne una hora testimonial aproximada, un contador de grabación y una anotación de recepción. La demostración conserva sus diferencias y las explicaciones asociadas a cada una.",
+        "Sobre la observación, se recuerda la precisión del Testigo A acerca del rostro y el límite técnico descrito por Perito A. Esas afirmaciones se atribuyen a sus respectivas fuentes, sin transformarlas en una conclusión común.",
+        "El bloque de cierre mantiene pendientes la valoración del contenido y cualquier conclusión profesional. Para utilizar esta estructura en otro expediente será necesario reemplazar todas las fuentes ficticias y revisar sus referencias."
+      ],
+      "issues": ["Borrador de cierre", "Cuestiones abiertas", "Sin conclusión de responsabilidad"], "relatedIds": ["ACT-008", "ACT-013", "ACT-014", "ACT-015"]
+    }
+  ],
+  "hearing": [
+    {
+      "id": "apertura", "title": "Alegato de apertura", "subtitle": "Borrador de demostración · ordenar las preguntas del caso",
+      "speakerNotes": [
+        "Presentar las dos preguntas de la muestra: significado de las referencias horarias y alcance de la observación desde el patio.",
+        "Nombrar cada fuente sin presentar su contenido como un hecho probado.",
+        "Mantener accesibles el cuadro de contraste y la relación de documentos para abrirlos durante la lectura."
+      ],
+      "questions": ["¿Qué cuestión intenta responder cada fuente?", "¿Qué afirmaciones siguen pendientes de comprobación?"], "eventIds": ["ACT-012", "ACT-008", "ACT-011"]
+    },
+    {
+      "id": "declaraciones", "title": "Declaraciones", "subtitle": "Primera versión y precisiones de juicio, con sus fuentes",
+      "speakerNotes": [
+        "Abrir primero la declaración inicial del Testigo A y después la declaración de juicio.",
+        "Señalar qué información se añadió sobre el mensaje del teléfono, la iluminación y el rostro.",
+        "Mantener la versión de Investigado A atribuida a su autor y separada de las demás declaraciones."
+      ],
+      "questions": ["¿La hora fue observada en ese instante o recordada después?", "¿Qué rasgos de la persona se vieron directamente?", "¿Qué partes de las dos declaraciones coinciden y cuáles requieren explicación?"], "eventIds": ["ACT-013", "ACT-002", "ACT-005", "ACT-007"]
+    },
+    {
+      "id": "pericias", "title": "Explicación técnica", "subtitle": "Informe y declaración de Perito A",
+      "speakerNotes": [
+        "Distinguir el contador de la cámara de una hora externa comprobada.",
+        "Mostrar la fecha posterior de la comprobación de cuatro minutos.",
+        "Conservar expresamente los límites sobre identificación y ajuste histórico del reloj."
+      ],
+      "questions": ["¿Qué permite observar la calidad de la imagen descrita?", "¿Qué información faltaría para relacionar ambos relojes?", "¿La comprobación posterior permite corregir una fecha anterior?"], "eventIds": ["ACT-014", "ACT-006", "ACT-004"]
+    },
+    {
+      "id": "documentales", "title": "Prueba documental", "subtitle": "Lectura conjunta del documento y su explicación vinculada",
+      "speakerNotes": [
+        "Abrir el cuaderno y revisar exactamente qué significa el texto escrito a las 19:55.",
+        "Consultar la explicación del Testigo B antes de equiparar anotación y llegada.",
+        "Volver al reporte inicial para diferenciar detección de la falta y momento de retiro."
+      ],
+      "questions": ["¿El documento expresa hora de llegada, de salida o de anotación?", "¿Qué dato aparece literalmente y cuál sería una inferencia?"], "eventIds": ["ACT-015", "ACT-003", "ACT-005", "ACT-001"]
+    },
+    {
+      "id": "clausura", "title": "Alegato de clausura", "subtitle": "Borrador de demostración · conclusiones pendientes de revisión",
+      "speakerNotes": [
+        "Recapitular por separado la estimación testimonial, el contador y la anotación del cuaderno.",
+        "Enlazar cada precisión sobre visibilidad con la declaración o el informe que la contiene.",
+        "Cerrar la muestra con las cuestiones abiertas; no atribuir responsabilidad ni completar una valoración profesional."
+      ],
+      "questions": ["¿Cada afirmación tiene una fuente localizable?", "¿Se conservaron las diferencias entre las versiones?", "¿Qué cuestiones continúan sin respuesta en estos documentos?"], "eventIds": ["ACT-016", "ACT-013", "ACT-014", "ACT-015", "ACT-008"]
+    }
+  ]
+}
