@@ -36,9 +36,21 @@
     <div><dt>Tribunal o juzgado</dt><dd>{{ case.court or 'Sin registrar' }}</dd></div>
     <div><dt>Juez o colegiado</dt><dd>{{ case.judge or 'Sin registrar' }}</dd></div>
     <div><dt>Formalización</dt><dd>{{ case.formalization_date.strftime('%d/%m/%Y') if case.formalization_date else 'Sin registrar' }}</dd></div>
-    <div><dt>Audiencia</dt><dd>{{ case.hearing_at.strftime('%d/%m/%Y · %H:%M') if case.hearing_at else 'Sin fecha registrada' }}</dd></div>
+    <div><dt>Audiencia</dt><dd>{% if cancellation_sources or schedule_changes or schedule_warnings %}Por verificar · {% endif %}{{ case.hearing_at.strftime('%d/%m/%Y · %H:%M') if case.hearing_at else 'Sin fecha registrada' }}</dd></div>
     <div><dt>Lugar o modalidad</dt><dd>{{ case.hearing_location or 'Sin registrar' }}</dd></div>
   </dl>
+  {% for warning in schedule_warnings %}
+    <p role="alert" class="system-notice system-error">{{ warning }}</p>
+  {% endfor %}
+  {% for source, proposed, room in schedule_changes %}
+    <p role="alert" class="system-notice system-error">Reprogramación en {{ source.filename }} para el
+      <strong>{{ proposed.strftime('%d/%m/%Y · %H:%M') }}{% if room %} · {{ room }}{% endif %}</strong>.
+      <a class="button small" href="{{ url_for('case_sheet', case_id=case.id, propuesta=source.id) }}">Revisar nueva fecha</a></p>
+  {% endfor %}
+  {% if cancellation_sources %}
+    <p role="alert" class="system-notice system-error">Posible cancelación de audiencia en {{ cancellation_sources | join(', ') }}.
+      Verifica el documento y actualiza la fecha en «Editar ficha».</p>
+  {% endif %}
   {% if case.summary %}<div class="case-sheet-summary"><h2>Resumen</h2><p class="preserve-lines">{{ case.summary }}</p></div>{% endif %}
 </section>
 {% if case.hearing_scope %}
@@ -49,7 +61,7 @@
 <section class="stage-overview" id="etapas" aria-labelledby="stages-title">
   <div class="stage-overview-heading">
     <div><h2 id="stages-title">Etapas del expediente</h2>
-      <p>{{ detected_stages }} de {{ stages | length }} etapas con referencias en los PDF.{% if case.stages_confirmed_at %} Recorrido confirmado por el titular el {{ case.stages_confirmed_at.strftime('%d/%m/%Y') }}.{% endif %}</p>
+      <p>{{ detected_stages }} de {{ stages | length }} etapas con referencias en los PDF.{% if case.stages_confirmed_at %} Recorrido confirmado por el titular el {{ case.confirmed_local.strftime('%d/%m/%Y') }}.{% endif %}</p>
       {% if documents | selectattr('coverage') | selectattr('coverage.warning') | list %}
         <p>Hay análisis parciales. <a href="#documentos">Ver detalles por PDF</a></p>
       {% endif %}
@@ -57,6 +69,7 @@
     {% if case.role == 'owner' %}
       <form method="post" action="{{ url_for('confirm_stages', case_id=case.id) }}">
         {{ csrf() }}
+        <input type="hidden" name="revision" value="{{ case.revision }}">
         {% if case.stages_confirmed_at %}<button class="button small" name="confirmation" value="clear" type="submit">Retirar confirmación</button>
         {% else %}<button class="button small" name="confirmation" value="confirm" type="submit">Confirmar las cuatro etapas</button>{% endif %}
       </form>
@@ -94,7 +107,7 @@
     <form class="timeline-filter" action="{{ url_for('case_view', case_id=case.id, _anchor='cronologia') }}" method="get">
       {% if active_stage %}<input type="hidden" name="etapa" value="{{ active_stage }}">{% endif %}
       <label class="screen-reader-only" for="timeline-search">Buscar actuaciones</label>
-      <input class="field-control" id="timeline-search" type="search" name="buscar" value="{{ term }}" placeholder="Buscar actuaciones" maxlength="200">
+      <input class="field-control" id="timeline-search" type="search" name="buscar" value="{{ term }}" placeholder="Buscar por texto o fecha (dd/mm/aaaa)" maxlength="200">
       <button class="button" type="submit">Buscar</button>
       {% if active_stage %}<a class="button" href="{{ url_for('case_view', case_id=case.id, buscar=term, _anchor='cronologia') }}">Todas las etapas</a>{% endif %}
     </form>
@@ -127,14 +140,17 @@
       <summary>Vincular enlace de Google Drive</summary>
       <form class="system-form drive-link-fields" method="post" action="{{ url_for('link_drive_document', case_id=case.id) }}">
         {{ csrf() }}{{ drive_link_fields(required=true) }}
-        <div><button class="button primary small" type="submit">Guardar enlace</button></div>
+        <div><button class="button primary small" type="submit">Vincular y analizar PDF</button></div>
       </form>
     </details>
     {% if documents %}<ul class="system-documents">
       {% for document in documents %}
       <li><div><strong>{{ document.filename }}</strong>
+        {% if document.coverage and document.coverage.confidence %}
+          <p>Confianza de lectura <strong>{{ document.coverage.confidence }}</strong> · Comprueba los datos con el PDF.</p>
+        {% endif %}
         {% if document.drive_url %}
-          <p>Enlace de Google Drive{% if document.coverage and document.coverage.warning %} · Análisis parcial · {{ document.coverage.warning }}{% endif %}</p>
+          <p>Enlace de Google Drive{% if not document.coverage %} · Pendiente de análisis{% elif document.coverage.warning %} · Análisis parcial · {{ document.coverage.warning }}{% else %} · Analizado{% endif %}</p>
         {% elif document.coverage %}
           <p>{{ document.page_count }} {{ 'página' if document.page_count == 1 else 'páginas' }}
             {% if document.coverage.warning %} · <strong>Análisis parcial</strong> · {{ document.coverage.warning }}
@@ -144,9 +160,28 @@
         {% else %}
           <p>{{ document.page_count }} pág. · Usa «Analizar PDF» para comprobar la cobertura de lectura.</p>
         {% endif %}
+        {% if document.coverage and document.coverage.annexes %}
+          {% for number, annex in document.coverage.annexes.items() %}
+            <details class="stage-sources">
+              <summary>Anexo {{ number }} · {{ annex['items'] | length }} {{ 'actuación' if annex['items'] | length == 1 else 'actuaciones' }}</summary>
+              <ul>
+                {% for item in annex['items'] %}
+                  <li>{{ item.date }} · {{ item.title }} · pág. {{ item.page }}</li>
+                {% endfor %}
+              </ul>
+              {% if annex.included %}<p>Anexo procesado. Revisa la cronología.</p>
+              {% else %}
+                <form method="post" action="{{ url_for('analyze_document_stages', case_id=case.id, document_id=document.id) }}">
+                  {{ csrf() }}
+                  <button type="submit" class="button small" name="annex" value="{{ number }}">Incluir como borradores</button>
+                </form>
+              {% endif %}
+            </details>
+          {% endfor %}
+        {% endif %}
       </div>
         <div class="system-actions"><a class="button small" href="{{ url_for('document_view', case_id=case.id, document_id=document.id) }}" target="_blank" rel="noopener">{{ 'Abrir en Drive' if document.drive_url else 'Abrir PDF' }} <span aria-hidden="true">↗</span></a>
-        {% if not document.drive_url %}<form method="post" action="{{ url_for('analyze_document_stages', case_id=case.id, document_id=document.id) }}">{{ csrf() }}<button class="button small" type="submit">Analizar PDF</button></form>{% endif %}</div>
+        <form method="post" action="{{ url_for('analyze_document_stages', case_id=case.id, document_id=document.id) }}">{{ csrf() }}<button class="button small" type="submit">Analizar PDF</button></form></div>
       </li>
       {% endfor %}
     </ul>{% endif %}

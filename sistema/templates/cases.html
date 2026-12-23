@@ -27,7 +27,7 @@
       <span class="case-link-label">Abrir <span class="case-link-arrow" aria-hidden="true">→</span></span>
     </a>
     {% if case.role == 'owner' %}
-      <a class="case-delete-link" href="{{ url_for('case_delete', case_id=case.id) }}" aria-label="Eliminar {{ case.title }}" title="Eliminar expediente" data-case-delete data-case-title="{{ case.title }}" data-case-reference="{{ case.reference }}">
+      <a class="case-delete-link" href="{{ url_for('case_delete', case_id=case.id) }}" aria-label="Eliminar {{ case.title }}" title="Eliminar expediente" data-case-delete data-case-title="{{ case.title }}" data-case-reference="{{ case.reference }}" data-revision="{{ case.revision }}">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>
         </svg>
@@ -43,6 +43,7 @@
     <p id="case-delete-warning" class="muted">También se eliminarán sus PDFs y actuaciones. Esta acción es permanente.</p>
     <form class="system-actions case-delete-actions" method="post" data-delete-form>
       {{ csrf() }}
+      <input type="hidden" name="revision">
       <button class="button" type="button" data-delete-cancel autofocus>Cancelar</button>
       <button class="button button-danger" type="submit" name="confirmation" value="delete">Eliminar expediente</button>
     </form>

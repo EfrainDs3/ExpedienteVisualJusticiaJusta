@@ -29,14 +29,22 @@ Abre `http://localhost:8080/` e ingresa con esa cuenta. Para crear otra cuenta r
 1. En **Nuevo expediente**, selecciona el PDF inicial. El sistema propone número, título y un resumen documental a partir de las primeras páginas. Muestra también las referencias que encontró para cada etapa. Al guardar, llena los campos vacíos de la ficha judicial con los datos identificados en el PDF. Puedes editar la ficha y también crear el expediente manualmente.
 2. En **Documentos PDF**, carga los originales. Cada carga admite hasta cuatro archivos, hasta 20 MiB por archivo y 64 MiB en total.
 3. Al guardar un PDF, la cronología recibe borradores de las actuaciones cuya fecha y página se pudieron identificar. Abre cada borrador para comprobarlo con el original y confirmarlo, editarlo o descartarlo. En **Registrar actuación** puedes agregar otras fichas manualmente. El folio se registra por separado de la numeración del visor PDF.
-4. Abre la actuación desde **Cronología** para consultar su ficha y las páginas vinculadas. El botón **Abrir original** permite consultar el PDF completo. Busca por los campos registrados o filtra por etapa.
+4. Abre la actuación desde **Cronología** para consultar su ficha y las páginas vinculadas. El botón **Abrir original** permite consultar el PDF completo. Busca por texto con o sin tildes, nombre del PDF o fecha (`dd/mm/aaaa` o `aaaa-mm-dd`). También puedes filtrar por etapa.
 5. En **Etapas del expediente**, consulta las páginas de referencia. El titular puede confirmar que el caso recorrió las cuatro etapas. Esa confirmación queda registrada por separado. En **Acceso**, el titular puede agregar o retirar a un editor que ya tenga cuenta. Un editor puede cargar PDFs y registrar o editar actuaciones de ese expediente.
 6. El titular puede eliminar un expediente desde el icono de papelera en **Mis expedientes**. Al confirmar se eliminan también sus actuaciones y PDFs.
 7. En **Editar ficha**, registra el juzgado, el juez, la fecha de formalización, la audiencia y su alcance. En **Guion de audiencia**, añade bloques de apertura, prueba documental o cierre. Cada bloque admite una idea breve para retomar la exposición y una referencia a un PDF del caso. **Leer** abre el bloque con controles de tamaño e impresión.
 
+El número identifica al expediente dentro de la cuenta de su titular. Las mayúsculas y minúsculas no distinguen dos expedientes. Una vez vinculados documentos, actuaciones, bloques de audiencia o etapas confirmadas, crea otro expediente para trabajar con un número distinto.
+
+Si una nueva resolución cambia la audiencia registrada, usa **Revisar nueva fecha** para ver la propuesta en la ficha y comprueba los datos antes de guardar. El sistema sigue las reprogramaciones encadenadas y avisa si la fecha propuesta figura cancelada, falta la hora o hay fechas contradictorias. Las fechas de confirmación de etapas se muestran en hora de Lima.
+
+Al cambiar o borrar manualmente la audiencia, la fecha de formalización, el juez o el juzgado, el sistema respeta esa decisión en lecturas posteriores. **Analizar PDF** puede corregir la fecha de un borrador automático. Las actuaciones editadas, confirmadas o descartadas conservan la decisión del usuario. Si el análisis identifica páginas de otro expediente, sus actuaciones automáticas se apartan de la cronología y se conservan en la base. Revisa las páginas indicadas antes de incluir actuaciones de un anexo.
+
+Para expedientes existentes, usa **Analizar PDF** en los documentos relevantes para obtener la detección actualizada. Revisa la ficha después del análisis. Los documentos antiguos pueden contener advertencias de cancelación que solo indican el día.
+
 ### Importar desde Google Drive
 
-Para abrir un PDF desde el expediente sin configurar Google Cloud, en Drive usa **Compartir → Copiar enlace** y pégalo en **Vincular enlace de Google Drive**, disponible tanto al crear un expediente como en **Documentos PDF**. El sistema guarda el enlace. El archivo y sus permisos se mantienen en Drive, que abre el original cuando el usuario tiene acceso. Puedes seleccionar el enlace como fuente de una actuación o de un bloque de audiencia. La extracción automática requiere subir el PDF como archivo. [Permisos de Google Drive](https://support.google.com/drive/answer/7166529)
+En Drive usa **Compartir → Copiar enlace** y pégalo al crear un expediente o en **Documentos PDF**. Si el servidor puede leer el PDF, extrae datos y guarda el enlace y los resultados. El original permanece en Drive. Si el enlace queda pendiente, puedes repetir **Analizar PDF** o pegar el enlace actualizado del mismo archivo. Tras verificar el acceso y el contenido, se actualiza el registro existente. Para documentos restringidos también puedes cargar una copia local. [Permisos de Google Drive](https://support.google.com/drive/answer/7166529)
 
 Con Google Cloud configurado, el botón **Desde Google Drive** aparece en **Nuevo expediente** y **Documentos PDF**. Al autorizar la selección, el navegador trae una copia de los PDFs que elegiste y el sistema la guarda en el expediente al pulsar **Crear expediente** o **Cargar PDFs**. Drive conserva sus archivos y la copia del expediente queda disponible para la audiencia. Las versiones posteriores se importan seleccionándolas de nuevo. El sistema usa el permiso por archivo `drive.file` y no guarda tokens de Google.
 
@@ -47,12 +55,26 @@ Completa `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_API_KEY` y `GOOGLE_DRIVE_PROJEC
 Los metadatos y los binarios de los documentos se guardan en tablas separadas de PostgreSQL dentro del volumen `postgres_data`. El esquema de `sistema/schema.sql` se aplica al crear el volumen. La cuenta de la aplicación tiene permisos sobre las tablas y opera por separado de la cuenta administradora de PostgreSQL. Para generar y copiar una copia de respaldo que incluya los PDFs:
 
 ```powershell
-docker compose exec -T db pg_dump -U expediente_admin -d expediente -Fc -f /tmp/expediente.dump
+docker compose exec -T db pg_dump -U expediente_admin -d expediente -Fc --exclude-table-data=public.pdf_jobs -f /tmp/expediente.dump
 docker compose cp db:/tmp/expediente.dump ./expediente.dump
 docker compose exec -T db rm -f /tmp/expediente.dump
 ```
 
-Protege el archivo de respaldo igual que los expedientes. Para compartir el sistema por internet, despliega los contenedores en un servidor y configura HTTPS y `APP_COOKIE_SECURE=1`. La configuración de Compose de este proyecto escucha en la interfaz local. El autocompletado toma los datos de las primeras ocho páginas. La detección de etapas busca en el texto disponible de hasta 200 páginas y aplica OCR local a un máximo de ocho páginas con poco texto. La búsqueda de la cronología consulta el texto que se registra en las actuaciones.
+Espera a que terminen las cargas antes de respaldar. La copia excluye los trabajos temporales. Protege el archivo igual que los expedientes. Para restaurar una copia de confianza en una base nueva del mismo entorno, con los roles de Compose ya creados, ejecuta en PowerShell
+
+```powershell
+.\sistema\restore.ps1 -Backup .\expediente.dump -Database expediente_restaurado_prueba
+```
+
+El script verifica permisos de conexión y deja la cola vacía. Si el nombre existe, se detiene. La aplicación sigue conectada a la base original. Comprueba la copia y aplica las migraciones pendientes en la base restaurada antes de usarla.
+
+Compose escucha en la interfaz local. Para compartir el sistema por internet, despliega los contenedores en un servidor y configura HTTPS y `APP_COOKIE_SECURE=1`.
+
+### Lectura de PDF
+
+El servicio `pdf_worker` procesa la cola de PostgreSQL en segundo plano. Vuelve a comprobar el acceso al procesar cada solicitud, borra el contenido temporal al finalizar y conserva el resultado durante 20 minutos. Los trabajos pendientes caducan a las dos horas. Si la lectura queda en espera, revisa `docker compose logs --tail 30 pdf_worker`.
+
+El lector procesa el texto por lotes con hasta 45 segundos para la extracción y 90 para OCR. La confianza es alta para texto digital con expediente identificado, media si interviene OCR o hay dudas de identificación y baja si hay advertencias de lectura. Se descarta el texto OCR de una página si la puntuación media es inferior a 70 o más de una cuarta parte de sus palabras puntúan por debajo de 50. Revisa los datos propuestos contra el original. Para actualizar un documento anterior, usa **Analizar PDF**.
 
 Si actualizas una base existente, aplica las migraciones desde PowerShell y luego reconstruye la aplicación:
 
@@ -62,7 +84,8 @@ Get-Content -Raw sistema/hearing.sql | docker compose exec -T db psql -v ON_ERRO
 Get-Content -Raw sistema/activity_detection.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente
 Get-Content -Raw sistema/drive_links.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente -c 'GRANT DELETE ON cases TO expediente;'
-docker compose up -d --build web
+Get-Content -Raw sistema/pdf_jobs.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente
+docker compose up -d --build web pdf_worker
 ```
 
 ## Demo estática

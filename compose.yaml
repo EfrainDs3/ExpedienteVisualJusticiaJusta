@@ -13,6 +13,7 @@ services:
       - ./sistema/hearing.sql:/docker-entrypoint-initdb.d/03-hearing.sql:ro
       - ./sistema/activity_detection.sql:/docker-entrypoint-initdb.d/04-activity-detection.sql:ro
       - ./sistema/drive_links.sql:/docker-entrypoint-initdb.d/05-drive-links.sql:ro
+      - ./sistema/pdf_jobs.sql:/docker-entrypoint-initdb.d/06-pdf-jobs.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U expediente_admin -d expediente"]
       interval: 3s
@@ -22,7 +23,8 @@ services:
 
   web:
     build: .
-    environment:
+    environment: &web_environment
+      PDF_QUEUE: "1"
       PGHOST: db
       PGDATABASE: expediente
       PGUSER: expediente
@@ -38,6 +40,19 @@ services:
       db:
         condition: service_healthy
     restart: unless-stopped
+
+  pdf_worker:
+    build: .
+    command: ["python", "-B", "-m", "sistema.pdf_jobs"]
+    environment:
+      <<: *web_environment
+      OMP_THREAD_LIMIT: "1"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 1536m
 
 volumes:
   postgres_data:

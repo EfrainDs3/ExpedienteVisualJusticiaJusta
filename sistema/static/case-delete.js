@@ -14,6 +14,7 @@ if (deleteDialog && typeof deleteDialog.showModal === 'function') {
       event.preventDefault();
       opener = link;
       form.action = link.href;
+      form.elements.revision.value = link.dataset.revision;
       title.textContent = link.dataset.caseTitle;
       reference.textContent = link.dataset.caseReference;
       deleteDialog.showModal();

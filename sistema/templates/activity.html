@@ -12,6 +12,7 @@
   <p><strong>Borrador detectado en el PDF.</strong> Revisa la fecha, la etapa y la página del original.</p>
   <form class="system-actions" method="post" action="{{ url_for('activity_review', case_id=case.id, activity_id=activity.id) }}">
     {{ csrf() }}
+    <input type="hidden" name="revision" value="{{ activity.revision }}">
     <button class="button primary" name="decision" value="confirmed" type="submit">Confirmar actuación</button>
     <button class="button" name="decision" value="discarded" type="submit">Descartar borrador</button>
   </form>

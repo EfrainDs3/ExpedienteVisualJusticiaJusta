@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% set title = 'Procesando PDF' %}
+{% block scripts %}<meta http-equiv="refresh" content="3">{% endblock %}
+{% block content %}
+<section class="system-panel system-panel-padded system-form-narrow">
+  <h1>Procesando PDF</h1>
+  <p role="status">El análisis continúa en segundo plano. Esta página se actualizará automáticamente.</p>
+  <a class="button" href="{{ url_for('case_list') }}" target="_blank" rel="noopener">Abrir mis expedientes en otra pestaña</a>
+</section>
+{% endblock %}

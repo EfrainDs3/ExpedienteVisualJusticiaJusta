@@ -66,6 +66,23 @@ def page_ranges(numbers):
     return ', '.join(str(first) if first == last else f'{first}–{last}' for first, last in ranges)
 
 
+def reliable_ocr(path):
+    """Tesseract word scores are quality signals, not probabilities of correct legal facts."""
+    if not path.exists():
+        return False
+    scores = []
+    with path.open(encoding='utf8', errors='replace') as stream:
+        for line in stream:
+            fields = line.rstrip().split('\t', 11)
+            if len(fields) != 12 or fields[0] != '5' or not any(c.isalnum() for c in fields[-1]):
+                continue
+            try:
+                scores.append(float(fields[10]))
+            except ValueError:
+                return False
+    return bool(scores) and sum(scores) / len(scores) >= 70 and sum(s < 50 for s in scores) <= len(scores) / 4
+
+
 def pdf_text(content, page_count):
     with TemporaryDirectory(prefix='expediente-pdf-') as temporary:
         folder = Path(temporary)
@@ -91,6 +108,7 @@ def pdf_text(content, page_count):
                 remaining_text -= len(raw)
             pages.extend([''] * (last-len(pages)))
         scanned = False
+        unreliable = []
         needs_ocr = [index for index, text in enumerate(pages) if sum(character.isalnum() for character in text) < 80]
         incomplete.update(index + 1 for index in needs_ocr)
         deadline = monotonic() + 90
@@ -100,21 +118,29 @@ def pdf_text(content, page_count):
                 break
             page = str(index + 1)
             image = folder / 'ocr.png'
-            ocr = folder / 'ocr'
+            ocr = folder / f'ocr-{page}'
             rendered = run_local('pdftoppm', '-f', page, '-l', page, '-singlefile', '-scale-to', '1800',
                                  '-gray', '-png', str(source), str(image.with_suffix('')), timeout=min(5, remaining))
             remaining = deadline - monotonic()
             if rendered and remaining > 0 and run_local('tesseract', str(image), str(ocr), '-l', 'spa',
-                                                        '--psm', '3', timeout=min(6, remaining)):
+                                                        '--psm', '3', 'txt', 'tsv', timeout=min(6, remaining)):
                 with ocr.with_suffix('.txt').open(encoding='utf8', errors='replace') as text:
                     raw = text.read(OCR_TEXT_LIMIT + 1)
                     recognized = raw[:OCR_TEXT_LIMIT].strip()
+                if recognized and not reliable_ocr(ocr.with_suffix('.tsv')):
+                    unreliable.append(index + 1)
+                    incomplete.discard(index + 1)
+                    # Retain only the original embedded text, never a low-quality OCR guess.
+                    continue
                 if len(raw) <= OCR_TEXT_LIMIT and any(char.isalnum() for char in recognized):
                     incomplete.discard(index + 1)
                 if len(recognized) > len(pages[index].strip()):
                     pages[index] = recognized
                     scanned = True
         warnings = []
+        if unreliable:
+            warnings.append(f'OCR de baja confianza en las páginas {page_ranges(unreliable)}. '
+                            'Se omitió el texto dudoso. Revisa el original o usa un escaneo más claro.')
         if incomplete:
             warnings.append(f'Lectura incompleta o sin texto en las páginas {page_ranges(sorted(incomplete))}.')
         if page_count > len(pages):
@@ -130,11 +156,33 @@ def _display(value):
     return value.capitalize() if value.isupper() else value
 
 
+HEADER = re.compile(r'^\s*(?:(?:corte superior|juzgado|tribunal|sala|poder judicial)\b.{0,150}?\s+)?(?:expediente\b|exp\.)', re.I)
+NUMBER_LABEL = re.compile(r'^(?:n(?:[.°º]+|ro\.?|úmero)|#)\s*:?\s*', re.I)
+
+
+def reference_lines(page):
+    # A PDF column can put the reference on the line below its label.
+    lines = [line.strip() for line in page.translate(ASCII_DASHES).splitlines() if line.strip()]
+    for index, line in enumerate(lines):
+        if HEADER.match(line) and not REFERENCE.search(line):
+            continuation = ' '.join(lines[index+1:index+3])
+            continuation = NUMBER_LABEL.sub('', continuation)
+            combined = line + ' ' + continuation
+            match = REFERENCE.search(combined) or SHORT_REFERENCE.search(combined)
+            if match and match.start() < len(line) < match.end():
+                line = combined[:match.end()]
+            elif not SHORT_REFERENCE.search(line):
+                match = REFERENCE.match(continuation) or SHORT_REFERENCE.match(continuation)
+                if match:
+                    line += ' ' + match[0]
+        yield line
+
+
 def primary_reference(pages):
     first_short = fallback = ''
     for page in pages:
-        for line in page.translate(ASCII_DASHES).splitlines():
-            labelled = re.match(r'^\s*(?:expediente\b|exp\.)', line, re.I)
+        for line in reference_lines(page):
+            labelled = HEADER.match(line)
             match = REFERENCE.search(line)
             if labelled and not match:
                 short = SHORT_REFERENCE.search(line)
@@ -150,22 +198,72 @@ def primary_reference(pages):
     return first_short or fallback
 
 
-def references_match(expected, detected):
-    def parts(value):
-        normalized = value.translate(ASCII_DASHES).strip().upper()
-        match = REFERENCE.fullmatch(normalized) or SHORT_REFERENCE.fullmatch(normalized)
-        if not match:
-            return (normalized,)
-        return tuple(int(part) if part.isdecimal() else part for part in match.groups())
+def reference_parts(value):
+    normalized = value.translate(ASCII_DASHES).strip().upper()
+    match = REFERENCE.fullmatch(normalized) or SHORT_REFERENCE.fullmatch(normalized)
+    if not match:
+        return (normalized,)
+    return tuple(int(part) if part.isdecimal() else part for part in match.groups())
 
+
+def references_match(expected, detected):
     # A short reference identifies only the first three components.
-    return all(a == b for a, b in zip(parts(expected), parts(detected)))
+    return all(a == b for a, b in zip(reference_parts(expected), reference_parts(detected)))
+
+
+def excluded_pages(pages, reference):
+    # Keep the PDF page numbers stable. A foreign header starts an annex until
+    # the next matching header, including any continuation pages without a header.
+    excluded = {}
+    foreign = ''
+    if reference:
+        for number, page in enumerate(pages, 1):
+            headers = []
+            for line in reference_lines(page):
+                if HEADER.match(line):
+                    for short in SHORT_REFERENCE.finditer(line):
+                        match = REFERENCE.match(line, short.start()) or short
+                        headers.append('-'.join(match.groups()).upper())
+            if headers:
+                foreign = next((value for value in headers if not references_match(reference, value)), '')
+                if foreign and len(set(headers)) > 1:
+                    foreign = 'multiple'
+            if foreign:
+                excluded[number] = foreign
+    return excluded
+
+
+def related_activities(pages, reference, excluded):
+    # Offer only annexes that differ solely in the incident number.
+    main = REFERENCE.fullmatch(reference)
+    if not main:
+        return {}
+    related = {}
+    for number, other in excluded.items():
+        annex = REFERENCE.fullmatch(other)
+        if annex and references_match(reference, '-'.join((*annex.groups()[:2], main[3], *annex.groups()[3:]))):
+            related.setdefault(other, []).append(number)
+    results = {}
+    for other, indices in related.items():
+        selected = [pages[index - 1] for index in indices]
+        drafts = find_activities(selected)
+        for draft in drafts:
+            draft['page'] = indices[draft['page'] - 1]
+            if draft['identity'].startswith('p'):
+                # Preserve the original identity for drafts imported before annex filtering.
+                position = draft['identity'].partition('-')[2]
+                draft['identity'] = f"p{draft['page']}-{position}"
+            draft['annex'] = other
+        if drafts:
+            results[other] = drafts
+    return results
 
 
 def suggest_case(name, content, page_count):
     pages, scanned, warning = pdf_text(content, page_count)
-    report = analyze_pages(pages, warning)
-    raw_lines = [line.strip() for page in pages[:8] for line in page.splitlines() if line.strip()]
+    report = analyze_pages(pages, warning, scanned)
+    raw_lines = [line.strip() for number, page in enumerate(pages[:8], 1) if number not in report.excluded
+                 for line in page.splitlines() if line.strip()]
     lines = [_compact(line.translate(ASCII_DASHES)) for line in raw_lines]
     lines = [line for line in lines if line]
 
@@ -205,7 +303,9 @@ def suggest_case(name, content, page_count):
     return {
         'reference': report.reference, 'title': title[:250], 'summary': '\n'.join(summary), 'ocr': scanned,
         'filename_title': not (subject or kind), 'stages': report.stages, 'warning': report.warning,
-        'draft_count': len(report.drafts), 'sheet_count': sum(bool(value) for value in report.sheet.values()),
+        'confidence': report.confidence,
+        'draft_count': len(report.drafts), 'sheet_count': sum(bool(report.sheet[k]) for k in
+            ('court', 'judge', 'formalization_date', 'hearing_at', 'hearing_location')),
     }
 
 
@@ -232,6 +332,10 @@ class PdfAnalysis:
     drafts: list
     sheet: dict
     warning: str
+    excluded: list
+    annexes: dict
+    confidence: str
+    prior_hearing: str | None = None
 
     def validate_reference(self, expected, filename):
         if self.reference and not references_match(expected, self.reference):
@@ -240,18 +344,57 @@ class PdfAnalysis:
                 'Revisa el número y el PDF. Se canceló la operación.'
             )
 
-    def stored_analysis(self):
-        return {**self.stages, '_coverage': {'warning': self.warning, 'reference': self.reference}}
+    def stored_analysis(self, previous=None, include=''):
+        evidence = dict(self.stages)
+        warning = self.warning
+        if previous and warning:
+            retained = {key: value for key, value in previous.items()
+                        if key in STAGE_RULES and key not in evidence and value['page'] not in self.excluded}
+            if retained:
+                evidence.update(retained)
+                warning += ' Se conservaron referencias de una lectura anterior.'
+        coverage = (previous or {}).get('_coverage') or {}
+        previous_annexes = coverage.get('annexes', {})
+        annexes = {}
+        for number, drafts in self.annexes.items():
+            annexes[number] = {
+                'included': number == include or previous_annexes.get(number, {}).get('included', False),
+                'items': [{k: draft[k] for k in ('title', 'date', 'page')} for draft in drafts],
+            }
+        # An undated cancellation must not flag every future appointment on reanalysis.
+        prior_day = coverage.get('prior_hearing', self.prior_hearing)
+        cancelled = [day or prior_day for day in self.sheet['cancellations'] if day or prior_day]
+        if self.warning:
+            cancelled.extend(day for day in coverage.get('cancellations', []) if day not in cancelled)
+        changes = [dict(change, **{'from': change['from'] or prior_day}) for change in self.sheet['changes']]
+        if not changes and self.warning and not self.excluded:
+            changes = coverage.get('changes') or ([coverage['change']] if coverage.get('change') else [])
+        return {**evidence, '_coverage': {'warning': warning, 'reference': self.reference, 'annexes': annexes,
+                                          'confidence': self.confidence,
+                                          'changes': changes,
+                                          'prior_hearing': prior_day, 'cancellations': cancelled}}
 
 
-def analyze_pages(pages, warning):
+def analyze_pages(pages, warning, scanned=False):
+    confidence = 'Baja' if warning else 'Media' if scanned else 'Alta'
+    reference = primary_reference(pages)
+    foreign = excluded_pages(pages, reference)
+    if confidence == 'Alta' and (not reference or foreign):
+        confidence = 'Media'
+    annexes = related_activities(pages, reference, foreign)
+    excluded = list(foreign)
+    if excluded:
+        pages = pages.copy()
+        for number in excluded:
+            pages[number-1] = ''
+        warning = f'{warning} Páginas con otro número de expediente excluidas de la ficha ({page_ranges(excluded)}).'.strip()
     drafts = find_activities(pages)
     stages = stage_references(pages)
     for draft in drafts:
         stages.setdefault(draft['stage'], {'page': draft['page'], 'label': draft['title']})
-    return PdfAnalysis(primary_reference(pages), stages, drafts, detect_sheet(pages, drafts), warning)
+    return PdfAnalysis(reference, stages, drafts, detect_sheet(pages, drafts), warning, excluded, annexes, confidence)
 
 
 def analyze_pdf(content, page_count):
-    pages, _, warning = pdf_text(content, page_count)
-    return analyze_pages(pages, warning)
+    pages, scanned, warning = pdf_text(content, page_count)
+    return analyze_pages(pages, warning, scanned)

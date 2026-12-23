@@ -4,6 +4,10 @@ ALTER TABLE cases ADD COLUMN IF NOT EXISTS court varchar(200) NOT NULL DEFAULT '
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS judge varchar(150) NOT NULL DEFAULT '';
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS formalization_date date;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS hearing_at timestamp;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS hearing_manual boolean NOT NULL DEFAULT false;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS court_manual boolean NOT NULL DEFAULT false;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS judge_manual boolean NOT NULL DEFAULT false;
+ALTER TABLE cases ADD COLUMN IF NOT EXISTS formalization_manual boolean NOT NULL DEFAULT false;
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS hearing_location varchar(200) NOT NULL DEFAULT '';
 ALTER TABLE cases ADD COLUMN IF NOT EXISTS hearing_scope text NOT NULL DEFAULT '';
 

@@ -29,7 +29,13 @@ function showStages(evidence) {
   stageCheck.hidden = false;
 }
 
-async function responseData(response) {
+async function responseData(response, signal) {
+  while (response.status === 202) {
+    const {poll} = await response.json();
+    if (!poll) throw new Error('No se pudo consultar el progreso de la lectura.');
+    await new Promise(resolve => setTimeout(resolve, 1200));
+    response = await fetch(poll, {signal, cache: 'no-store', headers: {Accept: 'application/json'}});
+  }
   if (response.redirected) {
     window.location.assign(response.url);
     throw new Error('Se ha cerrado la sesión. Vuelve a ingresar.');
@@ -91,7 +97,8 @@ async function analyzeSource() {
     const response = await fetch(form.dataset.pdfAnalysis, {
       method: 'POST', body, signal: controller.signal, headers: { Accept: 'application/json' },
     });
-    const data = await responseData(response);
+    if (response.status === 202 && analysis === controller) report('Analizando en segundo plano. Puedes seguir completando la ficha.');
+    const data = await responseData(response, controller.signal);
     if (analysis !== controller) return;
     driveDigest = data.drive_digest || '';
     showStages(data.stages);
@@ -105,16 +112,18 @@ async function analyzeSource() {
     }
 
     if (!data.reference && !data.summary) {
-      report([data.warning, 'No se identificaron datos del expediente. Revisa el título y escribe el número y el resumen.'].filter(Boolean).join(' '), 'error');
+      const quality = data.confidence && 'Confianza de lectura ' + data.confidence.toLowerCase() + '.';
+      report([data.warning, quality, 'No se identificaron datos del expediente. Revisa el título y escribe el número y el resumen.'].filter(Boolean).join(' '), 'error');
       return;
     }
     const messages = [data.warning || (data.ocr ? 'Se leyó texto escaneado con OCR.' : 'PDF leído.')];
+    if (data.confidence) messages.push('Confianza de lectura ' + data.confidence.toLowerCase() + '.');
     messages.push('Revisa los campos antes de guardar.');
     if (data.sheet_count) messages.push('Al guardar también se completarán los datos encontrados de la ficha judicial.');
     if (data.draft_count) messages.push(`Al guardar se crearán ${data.draft_count} ${data.draft_count === 1 ? 'actuación para revisar' : 'actuaciones para revisar'} en la cronología.`);
     if (!data.reference) messages.push('El número de expediente requiere revisión manual.');
     if (data.filename_title) messages.push('El título se propuso a partir del nombre del archivo.');
-    report(messages.join(' '));
+    report(messages.join(' '), data.confidence === 'Baja' ? 'error' : '');
   } catch (error) {
     if (analysis === controller) report(error.message || 'No se pudo leer el PDF.', 'error');
   } finally {
@@ -130,9 +139,8 @@ form.addEventListener('submit', async event => {
   if (analysis || submit.disabled) return;
   const body = new FormData(form);
   if (driveDigest) body.set('drive_digest', driveDigest);
-  submit.disabled = true;
-  fileInput.disabled = true;
-  driveLink.disabled = true;
+  const controls = Array.from(form.elements).filter(element => !element.disabled);
+  for (const control of controls) control.disabled = true;
   submit.querySelector('span').textContent = 'Guardando…';
   saveError.hidden = true;
   try {
@@ -143,9 +151,7 @@ form.addEventListener('submit', async event => {
     saveError.textContent = error.message || 'No se pudo guardar el expediente.';
     saveError.hidden = false;
   } finally {
-    submit.disabled = false;
-    fileInput.disabled = false;
-    driveLink.disabled = false;
+    for (const control of controls) control.disabled = false;
     submit.querySelector('span').textContent = 'Crear expediente';
   }
 });

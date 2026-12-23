@@ -20,7 +20,8 @@ from pypdf import PdfReader, PdfWriter
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .drive_links import download_drive_pdf, normalize_drive_link
-from .intake import analyze_pdf, suggest_case
+from .sheet_detection import schedule_review
+from .intake import analyze_pdf, suggest_case, reference_parts
 
 
 STAGES = {
@@ -42,7 +43,8 @@ def db():
 
 def case_access(case_id, owner=False):
     case = db().execute('''
-        SELECT c.*, m.role FROM cases c
+        SELECT c.*, c.xmin::text AS revision, m.role,
+               c.stages_confirmed_at AT TIME ZONE 'America/Lima' AS confirmed_local FROM cases c
         JOIN case_members m ON m.case_id = c.id
         WHERE c.id = %s AND m.user_id = %s
     ''', (case_id, g.user['id'])).fetchone()
@@ -70,11 +72,46 @@ def fields(specification):
     return values
 
 
+def check_reference(connection, owner, reference, current=None):
+    # Serialize the case-insensitive check with other writes by the same owner.
+    connection.execute('SELECT pg_advisory_xact_lock(%s::bigint)', (owner,))
+    if current and reference == current['reference']:
+        return
+    case_id = current['id'] if current else 0
+    key = reference_parts(reference)
+    others = connection.execute('SELECT reference FROM cases WHERE created_by=%s AND id<>%s', (owner, case_id))
+    if any(reference_parts(row['reference']) == key for row in others):
+        raise ValueError('Ya existe otro expediente con ese número para el mismo titular.')
+    if not current:
+        return
+    if reference_parts(current['reference']) == key:
+        return
+    connection.execute('SELECT id FROM cases WHERE id=%s FOR UPDATE', (case_id,))
+    linked = connection.execute('''
+        SELECT 1 FROM documents WHERE case_id=%s UNION ALL
+        SELECT 1 FROM activities WHERE case_id=%s UNION ALL
+        SELECT 1 FROM hearing_blocks WHERE case_id=%s LIMIT 1
+    ''', (case_id, case_id, case_id)).fetchone()
+    if linked or current['stages_confirmed_at']:
+        raise ValueError('Hay documentos, actuaciones, bloques o etapas confirmadas. Crea otro expediente para cambiar de número.')
+
+
 def list_documents(case_id):
     return db().execute('''
-        SELECT id, filename, page_count, size_bytes, stage_analysis, activity_analysis_at, drive_url FROM documents
+        SELECT id, filename, COALESCE(page_count, (stage_analysis #>> '{_coverage,pages}')::integer) AS page_count,
+               size_bytes, stage_analysis, activity_analysis_at, drive_url FROM documents
         WHERE case_id = %s ORDER BY id DESC
     ''', (case_id,)).fetchall()
+
+
+# Deleting a case also deletes child records. Their versions matter even when
+# a new document did not change any fields on the case itself.
+DELETE_REVISION = """
+    concat_ws(':', c.id, c.xmin::text,
+        (SELECT md5(coalesce(string_agg(id::text || '/' || xmin::text, ',' ORDER BY id),'')) FROM documents WHERE case_id=c.id),
+        (SELECT md5(coalesce(string_agg(id::text || '/' || xmin::text, ',' ORDER BY id),'')) FROM activities WHERE case_id=c.id),
+        (SELECT md5(coalesce(string_agg(id::text || '/' || xmin::text, ',' ORDER BY id),'')) FROM hearing_blocks WHERE case_id=c.id))
+"""
 
 
 def document_upload(file):
@@ -105,6 +142,7 @@ def save_pdf_drafts(connection, case_id, document_id, file, drafts, user_id):
     # Older PDFs had one key per type and date. Preserve the original review decision
     # on its source page when the same PDF yields more than one record.
     keys = []
+    by_page = {}
     candidates = {}
     by_source = {}
     for draft in drafts:
@@ -112,6 +150,7 @@ def save_pdf_drafts(connection, case_id, document_id, file, drafts, user_id):
         suffix = sha256(draft['identity'].encode()).hexdigest()[:24]
         key = f'{base}:{suffix}'
         keys.append(key)
+        by_page.setdefault((draft['code'], draft['date'], draft['page']), []).append((key, draft))
         candidates.setdefault(base, {}).setdefault(draft['page'], key)
         by_source.setdefault((draft['code'], suffix), []).append((key, draft))
     previous = connection.execute('''
@@ -126,10 +165,31 @@ def save_pdf_drafts(connection, case_id, document_id, file, drafts, user_id):
     # Reconcile a corrected date by the same numbered act or PDF position.
     # Only refresh untouched machine drafts. Keep prior reviews and edits.
     previous = connection.execute('''
-        SELECT id, pdf_key, page_from, title, summary, excerpt, event_date, stage, pdf_state
+        SELECT id, pdf_key, page_from, title, summary, excerpt, event_date, stage, pdf_state,
+               manually_edited, document_id, kind, entity, folio, page_to
         FROM activities WHERE case_id=%s AND pdf_key LIKE %s FOR UPDATE
     ''', (case_id, digest + ':%')).fetchall()
     existing = {row['pdf_key'] for row in previous}
+    # Legacy keys depended on the OCR character offset. Match a shifted citation
+    # only if the old excerpt still identifies a unique record on that page.
+    current_keys = set(keys)
+    for row in previous:
+        if not row['excerpt'] or row['pdf_key'] in current_keys:
+            continue
+        old = row['pdf_key'].split(':')
+        if len(old) != 4:
+            continue
+        excerpt = ' '.join(row['excerpt'].lower().split())
+        matches = []
+        for key, draft in by_page.get((old[1], old[2], row['page_from']), []):
+            if draft['identity'].startswith('n'):
+                continue
+            current = ' '.join(draft['excerpt'].lower().split())
+            if excerpt in current or current in excerpt:
+                matches.append(key)
+        if len(matches) == 1 and matches[0] not in existing:
+            connection.execute('UPDATE activities SET pdf_key=%s WHERE id=%s', (matches[0], row['id']))
+            existing.add(matches[0])
     for row in previous:
         parts = row['pdf_key'].split(':')
         if len(parts) != 4:
@@ -142,9 +202,13 @@ def save_pdf_drafts(connection, case_id, document_id, file, drafts, user_id):
         if key != row['pdf_key'] and key in existing:
             continue
         old_summary = f'Detectada en {name}, página {draft["page"]}. Revisa la fecha y la etapa con el original.'
-        if (row['pdf_state'] == 'draft' and row['event_date'].isoformat() == old_date
+        legacy = row['summary'] == old_summary and not row['excerpt']
+        automatic = (row['summary'] == draft_summary(name, draft) and row['kind'] == 'Referencia documental'
+                     and not row['entity'] and not row['folio'] and not row['page_to'])
+        if (row['pdf_state'] == 'draft' and not row['manually_edited'] and row['document_id'] == document_id
+                and row['event_date'].isoformat() == old_date
                 and row['stage'] == draft['stage'] and row['title'] == draft['title']
-                and row['page_from'] == draft['page'] and row['summary'] == old_summary and not row['excerpt']):
+                and row['page_from'] == draft['page'] and (legacy or (automatic and key != row['pdf_key']))):
             connection.execute('''
                 UPDATE activities SET pdf_key=%s, event_date=%s, excerpt=%s, summary=%s WHERE id=%s
             ''', (key, date.fromisoformat(draft['date']), draft['excerpt'], draft_summary(name, draft), row['id']))
@@ -171,64 +235,138 @@ def save_pdf_drafts(connection, case_id, document_id, file, drafts, user_id):
     return created
 
 
+def reconcile_excluded_pages(connection, document_id, report, analysis):
+    # Quarantine foreign PDF records without erasing manual edits or review decisions.
+    approved = {item['page'] for annex in analysis['_coverage']['annexes'].values()
+                if annex['included'] for item in annex['items']}
+    excluded = list(set(report.excluded) - approved)
+    connection.execute('''
+        UPDATE activities SET pdf_excluded=true
+        WHERE document_id=%s AND pdf_key IS NOT NULL AND NOT pdf_excluded AND page_from=ANY(%s)
+    ''', (document_id, excluded))
+    restored = list(approved | {draft['page'] for draft in report.drafts})
+    connection.execute('''
+        UPDATE activities SET pdf_excluded=false
+        WHERE document_id=%s AND pdf_excluded AND page_from=ANY(%s)
+    ''', (document_id, restored))
+
+
 def draft_summary(name, draft):
-    return (f'Detectada en {name}, página {draft["page"]}. '
+    origin = f'Anexo {draft["annex"]}. ' if draft.get('annex') else ''
+    return (f'{origin}Detectada en {name}, página {draft["page"]}. '
             f'Confianza de la detección por reglas: {draft["confidence"].lower()}. '
             'Revisa la fecha y la etapa con el original.')
 
 
-def validate_pdf_for_case(connection, case_id, file, report):
+def lock_case_for_upload(connection, case_id, report):
+    # Recheck membership after OCR/network I/O and serialize imports for this case.
     case = connection.execute('''
-        SELECT reference FROM cases WHERE id=%s FOR UPDATE
-    ''', (case_id,)).fetchone()
+        SELECT c.reference, c.hearing_at FROM cases c JOIN case_members m ON m.case_id=c.id
+        WHERE c.id=%s AND m.user_id=%s FOR UPDATE OF c FOR SHARE OF m
+    ''', (case_id, g.user['id'])).fetchone()
     if case is None:
         abort(404)
-    report.validate_reference(case['reference'], file[0])
+    if report and case['hearing_at']:
+        report.prior_hearing = case['hearing_at'].isoformat()
+    return case['reference']
+
+
+def duplicate_pdf(connection, case_id, content, digest, exclude=0):
+    # Older uploads have no digest. Compare their bytes under the same case lock.
+    return connection.execute('''
+        SELECT 1 FROM documents d LEFT JOIN document_contents b ON b.document_id=d.id
+        WHERE d.case_id=%s AND d.id<>%s AND (
+            d.stage_analysis #>> '{_coverage,digest}' = %s OR
+            (d.stage_analysis #>> '{_coverage,digest}' IS NULL AND d.size_bytes=%s AND b.content=%s)
+        ) LIMIT 1
+    ''', (case_id, exclude, digest, len(content), content)).fetchone()
 
 
 def store_document(connection, case_id, file, report):
     name, pages, content = file
-    validate_pdf_for_case(connection, case_id, file, report)
+    report.validate_reference(lock_case_for_upload(connection, case_id, report), name)
+    digest = sha256(content).hexdigest()
+    if duplicate_pdf(connection, case_id, content, digest):
+        return None
+    metadata = report.stored_analysis()
+    metadata['_coverage']['digest'] = digest
     document = connection.execute('''
         INSERT INTO documents (case_id, filename, page_count, size_bytes, uploaded_by, stage_analysis, activity_analysis_at)
         VALUES (%s, %s, %s, %s, %s, %s, now()) RETURNING id
-    ''', (case_id, name, pages, len(content), g.user['id'], Jsonb(report.stored_analysis()))).fetchone()
+    ''', (case_id, name, pages, len(content), g.user['id'], Jsonb(metadata))).fetchone()
     connection.execute('INSERT INTO document_contents VALUES (%s, %s)', (document['id'], content))
     fill_case_sheet(connection, case_id, report.sheet)
     return save_pdf_drafts(connection, case_id, document['id'], file, report.drafts, g.user['id'])
 
 
 def fill_case_sheet(connection, case_id, sheet):
-    if not any(sheet.values()):
+    if not any(sheet[key] for key in ('court', 'judge', 'formalization_date', 'hearing_at', 'hearing_location')):
         return
-    updated = connection.execute('''
-        UPDATE cases SET court=COALESCE(NULLIF(court, ''), %(court)s),
-            judge=COALESCE(NULLIF(judge, ''), %(judge)s),
-            formalization_date=COALESCE(formalization_date, %(formalization_date)s),
-            hearing_at=CASE WHEN hearing_at IS NULL AND hearing_location IN ('', %(hearing_location)s)
-                            THEN %(hearing_at)s ELSE hearing_at END,
-            hearing_location=CASE WHEN hearing_location='' AND %(hearing_at)s::timestamp IS NOT NULL
-                                       AND (hearing_at IS NULL OR hearing_at=%(hearing_at)s)
-                                  THEN %(hearing_location)s ELSE hearing_location END
-        WHERE id=%(id)s
-        RETURNING hearing_at, hearing_location
-    ''', dict(sheet, formalization_date=date.fromisoformat(sheet['formalization_date']) if sheet['formalization_date'] else None,
-              id=case_id)).fetchone()
+    # The caller holds the case lock. Avoid changing xmin when there is no new information.
+    row = connection.execute('''
+        SELECT court, judge, formalization_date, hearing_at, hearing_location,
+               court_manual, judge_manual, formalization_manual, hearing_manual
+        FROM cases WHERE id=%s FOR UPDATE
+    ''', (case_id,)).fetchone()
+    updated = row.copy()
+    for field in ('court', 'judge'):
+        if not row[field + '_manual'] and not row[field] and sheet[field]:
+            updated[field] = sheet[field]
+    if not row['formalization_manual'] and not row['formalization_date'] and sheet['formalization_date']:
+        updated['formalization_date'] = date.fromisoformat(sheet['formalization_date'])
+    if not row['hearing_manual'] and sheet['hearing_at']:
+        if not row['hearing_at'] and row['hearing_location'] in ('', sheet['hearing_location']):
+            updated['hearing_at'] = sheet['hearing_at']
+        if updated['hearing_at'] == sheet['hearing_at'] and not row['hearing_location']:
+            updated['hearing_location'] = sheet['hearing_location']
+    if updated != row:
+        connection.execute('''
+            UPDATE cases SET court=%(court)s, judge=%(judge)s, formalization_date=%(formalization_date)s,
+                hearing_at=%(hearing_at)s, hearing_location=%(hearing_location)s WHERE id=%(id)s
+        ''', dict(updated, id=case_id))
     if sheet['hearing_at'] and (updated['hearing_at'] != sheet['hearing_at'] or
                                 (sheet['hearing_location'] and updated['hearing_location'] != sheet['hearing_location'])):
         flash('La audiencia detectada difiere de la ficha. Revisa la fecha y el lugar en «Editar ficha».')
 
 
 def save_drive_document(connection, case_id, name, address, file=None, report=None):
+    reference = lock_case_for_upload(connection, case_id, report)
+    existing = connection.execute('''
+        SELECT id, filename, drive_url, stage_analysis FROM documents
+        WHERE case_id=%s AND split_part(drive_url,'?',1)=%s FOR UPDATE
+    ''', (case_id, address.split('?')[0])).fetchone()
+    if existing and not report:
+        raise ValueError('El enlace ya existe. No se pudo verificar el acceso con el nuevo enlace.')
+    metadata = None
     if report:
-        validate_pdf_for_case(connection, case_id, file, report)
-    document = connection.execute('''
-        INSERT INTO documents (case_id, filename, drive_url, uploaded_by, stage_analysis, activity_analysis_at)
-        VALUES (%s, %s, %s, %s, %s, CASE WHEN %s THEN now() END) RETURNING id
-    ''', (case_id, name or 'PDF de Google Drive', address, g.user['id'],
-          Jsonb(report.stored_analysis()) if report else None, bool(report))).fetchone()
+        report.validate_reference(reference, file[0])
+        prior = existing['stage_analysis'] if existing else None
+        metadata = report.stored_analysis(prior)
+        digest = sha256(file[2]).hexdigest()
+        coverage = (prior or {}).get('_coverage') or {}
+        if coverage.get('digest', digest) != digest:
+            raise ValueError('El contenido del enlace cambió. Revisa la nueva versión del PDF.')
+        if duplicate_pdf(connection, case_id, file[2], digest, existing['id'] if existing else 0):
+            raise ValueError('Este PDF ya está registrado en el expediente.')
+        metadata['_coverage'].update(digest=digest, pages=file[1])
+    if existing:
+        if existing['drive_url'] == address and prior:
+            raise ValueError('Este PDF ya está registrado en el expediente.')
+        document = existing
+        connection.execute('''
+            UPDATE documents SET drive_url=%s, stage_analysis=%s, activity_analysis_at=now() WHERE id=%s
+        ''', (address, Jsonb(metadata), existing['id']))
+        file = (existing['filename'], file[1], file[2])
+    else:
+        document = connection.execute('''
+            INSERT INTO documents (case_id, filename, drive_url, uploaded_by, stage_analysis, activity_analysis_at)
+            VALUES (%s, %s, %s, %s, %s, CASE WHEN %s THEN now() END) RETURNING id
+        ''', (case_id, name or 'PDF de Google Drive', address, g.user['id'],
+              Jsonb(metadata) if metadata else None, bool(report))).fetchone()
     if report:
         fill_case_sheet(connection, case_id, report.sheet)
+        if existing:
+            reconcile_excluded_pages(connection, document['id'], report, metadata)
         save_pdf_drafts(connection, case_id, document['id'], file, report.drafts, g.user['id'])
 
 
@@ -243,6 +381,7 @@ def create_app():
     if len(secret) < 32:
         raise RuntimeError('Configura APP_SECRET con al menos 32 caracteres aleatorios.')
     app.config.update(
+        PDF_QUEUE=os.environ.get('PDF_QUEUE') == '1',
         SECRET_KEY=secret,
         SESSION_COOKIE_NAME='expediente_privado',
         SESSION_COOKIE_HTTPONLY=True,
@@ -286,6 +425,15 @@ def create_app():
             supplied = request.form.get('csrf', '')
             if not expected or not secrets.compare_digest(expected.encode(), supplied.encode()):
                 abort(400, 'El formulario venció. Abre la página de nuevo y vuelve a intentarlo.')
+            if app.config['PDF_QUEUE']:
+                from .pdf_jobs import enqueue
+                return enqueue()
+
+    @app.get('/procesos/pdf/<uuid:job>')
+    @require_login
+    def pdf_status(job):
+        from .pdf_jobs import status
+        return status(job)
 
     @app.context_processor
     def template_context():
@@ -403,8 +551,8 @@ def create_app():
     @app.route('/')
     @require_login
     def case_list():
-        cases = db().execute('''
-            SELECT c.*, m.role FROM cases c JOIN case_members m ON m.case_id = c.id
+        cases = db().execute(f'''
+            SELECT c.*, {DELETE_REVISION} AS revision, m.role FROM cases c JOIN case_members m ON m.case_id = c.id
             WHERE m.user_id = %s ORDER BY c.created_at DESC, c.id DESC
         ''', (g.user['id'],)).fetchall()
         return render_template('cases.html', cases=cases)
@@ -413,16 +561,29 @@ def create_app():
     @require_login
     def case_delete(case_id):
         if request.method == 'GET':
-            return render_template('delete_case.html', case=case_access(case_id, owner=True))
+            case = db().execute(f'''
+                SELECT c.*, {DELETE_REVISION} AS revision FROM cases c JOIN case_members m ON c.id=m.case_id
+                WHERE c.id=%s AND m.user_id=%s AND m.role='owner'
+            ''', (case_id, g.user['id'])).fetchone()
+            if not case:
+                abort(404)
+            return render_template('delete_case.html', case=case)
         if request.form.get('confirmation') != 'delete':
             abort(400, 'Confirma la eliminación desde el expediente que deseas borrar.')
-        deleted = db().execute('''
-            DELETE FROM cases AS c USING case_members AS m
-            WHERE c.id = %s AND m.case_id = c.id AND m.user_id = %s AND m.role = 'owner'
-            RETURNING c.id
-        ''', (case_id, g.user['id'])).fetchone()
+        with db().transaction():
+            case_access(case_id, owner=True)
+            db().execute('SELECT id FROM cases WHERE id=%s FOR UPDATE', (case_id,))
+            for table in ('documents', 'activities', 'hearing_blocks'):
+                db().execute(f'SELECT id FROM {table} WHERE case_id=%s FOR UPDATE', (case_id,))
+            deleted = db().execute(f'''
+                DELETE FROM cases AS c USING case_members AS m
+                WHERE c.id = %s AND m.case_id = c.id AND m.user_id = %s AND m.role = 'owner'
+                  AND {DELETE_REVISION}=%s RETURNING c.id
+            ''', (case_id, g.user['id'], request.form.get('revision'))).fetchone()
         if deleted is None:
-            abort(404)
+            case_access(case_id, owner=True)
+            flash('El expediente cambió. Revisa sus datos antes de eliminarlo.', 'error')
+            return case_list(), 409
         flash('Expediente eliminado.')
         return redirect(url_for('case_list'), code=303)
 
@@ -443,6 +604,13 @@ def create_app():
                 original = document_upload(selected) if selected and selected.filename else None
                 drive_digest = request.form.get('drive_digest')
                 from_drive = drive_address and drive_digest and not original
+                if original and drive_address:
+                    try:
+                        linked = document_upload(download_drive_pdf(drive_address, PDF_LIMIT))
+                    except ValueError:
+                        linked = None  # Keep an inaccessible link pending analysis.
+                    if linked and linked[2] == original[2]:
+                        drive_address = None
                 if from_drive:
                     original = document_upload(download_drive_pdf(drive_address, PDF_LIMIT))
                     if sha256(original[2]).hexdigest() != drive_digest:
@@ -450,6 +618,7 @@ def create_app():
                 report = analyze_pdf(original[2], original[1]) if original is not None else None
                 connection = db()
                 with connection.transaction():
+                    check_reference(connection, g.user['id'], data['reference'])
                     result = connection.execute('''
                         INSERT INTO cases (created_by, reference, title, summary) VALUES (%s, %s, %s, %s) RETURNING id
                     ''', (g.user['id'], data['reference'], data['title'], data['summary'])).fetchone()
@@ -463,6 +632,8 @@ def create_app():
                         if drive_address is not None:
                             save_drive_document(connection, result['id'], data['drive_title'], drive_address)
                 target = url_for('case_view', case_id=result['id'])
+                if original and data['drive_link'] and not drive_address:
+                    flash('El PDF de Drive coincide con el local. Se guardó una sola copia.')
                 return (jsonify(location=target), 201) if json_response else redirect(target, code=303)
             except UniqueViolation:
                 error = 'Ya tienes un expediente con ese número.'
@@ -502,23 +673,27 @@ def create_app():
             WITH repeated AS (
                 SELECT stage, event_date, title
                 FROM activities
-                WHERE case_id=%(case)s AND pdf_key IS NOT NULL AND pdf_state IS DISTINCT FROM 'discarded'
+                WHERE case_id=%(case)s AND NOT pdf_excluded AND pdf_key IS NOT NULL AND pdf_state IS DISTINCT FROM 'discarded'
                 GROUP BY stage, event_date, title HAVING count(DISTINCT document_id) > 1
             )
             SELECT a.*, d.filename, (a.pdf_key IS NOT NULL AND r.title IS NOT NULL) AS possible_duplicate
             FROM activities a LEFT JOIN documents d ON d.id = a.document_id
             LEFT JOIN repeated r ON r.stage=a.stage AND r.event_date=a.event_date AND r.title=a.title
-            WHERE a.case_id = %(case)s AND a.pdf_state IS DISTINCT FROM 'discarded' AND (%(stage)s = '' OR a.stage = %(stage)s)
-              AND (%(term)s = '' OR strpos(lower(concat_ws(' ', a.title, a.kind, a.entity, a.folio, a.summary, a.excerpt)), lower(%(term)s)) > 0)
+            WHERE a.case_id = %(case)s AND NOT a.pdf_excluded AND a.pdf_state IS DISTINCT FROM 'discarded' AND (%(stage)s = '' OR a.stage = %(stage)s)
+              AND (%(term)s = '' OR strpos(
+                  translate(lower(concat_ws(' ', a.title, a.kind, a.entity, a.folio, a.summary, a.excerpt, d.filename,
+                      to_char(a.event_date,'DD/MM/YYYY'), to_char(a.event_date,'YYYY-MM-DD'))), 'áéíóúü', 'aeiouu'),
+                  translate(lower(%(term)s), 'áéíóúü', 'aeiouu')) > 0)
             ORDER BY a.event_date, a.id
         ''', {'case': case_id, 'stage': stage, 'term': term}).fetchall()
         counts = db().execute('''
             SELECT stage, count(*) FILTER (WHERE pdf_state IS DISTINCT FROM 'draft') AS total,
                    count(*) FILTER (WHERE pdf_state = 'draft') AS drafts
-            FROM activities WHERE case_id = %s AND pdf_state IS DISTINCT FROM 'discarded' GROUP BY stage
+            FROM activities WHERE case_id = %s AND NOT pdf_excluded AND pdf_state IS DISTINCT FROM 'discarded' GROUP BY stage
         ''', (case_id,)).fetchall()
         documents = list_documents(case_id)
         stage_sources = {stage_id: [] for stage_id in STAGES}
+        cancellation_sources, schedule_changes, schedule_warnings = schedule_review(case['hearing_at'], documents)
         for document in documents:
             analysis = document['stage_analysis'] or {}
             document['coverage'] = analysis.get('_coverage')
@@ -532,6 +707,8 @@ def create_app():
         ''', (case_id,)):
             hearing[block['section']].append(block)
         return render_template('case.html', case=case, activities=activities, documents=documents, stage_sources=stage_sources,
+                               cancellation_sources=cancellation_sources, schedule_changes=schedule_changes,
+                               schedule_warnings=schedule_warnings,
                                detected_stages=sum(bool(sources) for sources in stage_sources.values()),
                                counts={row['stage']: row['total'] for row in counts}, drafts={row['stage']: row['drafts'] for row in counts},
                                active_stage=stage, term=term, hearing=hearing)
@@ -541,6 +718,13 @@ def create_app():
     def case_sheet(case_id):
         case = case_access(case_id)
         error = None
+        if request.method == 'GET' and request.args.get('propuesta'):
+            _, proposals, _ = schedule_review(case['hearing_at'], list_documents(case_id))
+            proposal = next((row for row in proposals if str(row[0]['id']) == request.args['propuesta']), None)
+            if not proposal:
+                abort(400, 'La propuesta ya no corresponde a la audiencia de la ficha.')
+            source, case['hearing_at'], case['hearing_location'] = proposal
+            flash(f'Revisa la reprogramación de {source["filename"]} antes de guardar la ficha.')
         if request.method == 'POST':
             try:
                 data = fields([('reference', 'Número de expediente', 80, True), ('title', 'Título', 250, True),
@@ -558,13 +742,29 @@ def create_app():
                         raise ValueError
                 except ValueError:
                     raise ValueError('Revisa la fecha de formalización y la fecha y hora de audiencia.') from None
-                data.update(id=case_id, formalization_date=formalization_date, hearing_at=hearing_at)
-                db().execute('''
-                    UPDATE cases SET reference=%(reference)s, title=%(title)s, summary=%(summary)s,
-                        court=%(court)s, judge=%(judge)s, hearing_location=%(hearing_location)s,
-                        hearing_scope=%(hearing_scope)s, formalization_date=%(formalization_date)s, hearing_at=%(hearing_at)s
-                    WHERE id=%(id)s
-                ''', data)
+                data.update(id=case_id, formalization_date=formalization_date, hearing_at=hearing_at,
+                            changed_court=data['court'] != case['court'], changed_judge=data['judge'] != case['judge'],
+                            changed_hearing=hearing_at != case['hearing_at'] or data['hearing_location'] != case['hearing_location'],
+                            changed_formalization=formalization_date != case['formalization_date'],
+                            revision=request.form.get('revision'))
+                with db().transaction():
+                    check_reference(db(), case['created_by'], data['reference'], case)
+                    if request.args.get('propuesta'):
+                        db().execute('SELECT id FROM cases WHERE id=%s FOR UPDATE', (case_id,))
+                        _, proposals, _ = schedule_review(case['hearing_at'], list_documents(case_id))
+                        if not any(str(doc['id']) == request.args['propuesta'] for doc, _, _ in proposals):
+                            raise ValueError('La propuesta cambió o fue cancelada. Vuelve a revisar la ficha.')
+                    updated = db().execute('''
+                        UPDATE cases SET reference=%(reference)s, title=%(title)s, summary=%(summary)s,
+                            court=%(court)s, judge=%(judge)s, hearing_location=%(hearing_location)s,
+                            court_manual=court_manual OR %(changed_court)s, judge_manual=judge_manual OR %(changed_judge)s,
+                            hearing_manual=hearing_manual OR %(changed_hearing)s,
+                            formalization_manual=formalization_manual OR %(changed_formalization)s,
+                            hearing_scope=%(hearing_scope)s, formalization_date=%(formalization_date)s, hearing_at=%(hearing_at)s
+                        WHERE id=%(id)s AND xmin::text=%(revision)s
+                    ''', data)
+                if not updated.rowcount:
+                    return render_template('case_sheet.html', case=case, conflict=True), 409
                 flash('Ficha actualizada.')
                 return redirect(url_for('case_view', case_id=case_id, _anchor='ficha'), code=303)
             except UniqueViolation:
@@ -581,7 +781,8 @@ def create_app():
         documents = list_documents(case_id)
         block = {'section': request.args.get('seccion', 'apertura'), 'position': 10}
         if block_id is not None:
-            block = db().execute('SELECT * FROM hearing_blocks WHERE id = %s AND case_id = %s', (block_id, case_id)).fetchone()
+            block = db().execute('SELECT *, xmin::text AS revision FROM hearing_blocks WHERE id = %s AND case_id = %s',
+                                 (block_id, case_id)).fetchone()
             if block is None:
                 abort(404)
         error = None
@@ -608,11 +809,15 @@ def create_app():
                     ''', data).fetchone()
                     block_id = created['id']
                 else:
-                    db().execute('''
+                    data['revision'] = request.form.get('revision')
+                    updated = db().execute('''
                         UPDATE hearing_blocks SET section=%(section)s, position=%(position)s, title=%(title)s,
                             cue=%(cue)s, script=%(script)s, document_id=%(document_id)s, page_from=%(page_from)s
-                        WHERE id=%(id)s AND case_id=%(case_id)s
+                        WHERE id=%(id)s AND case_id=%(case_id)s AND xmin::text=%(revision)s
                     ''', data)
+                    if not updated.rowcount:
+                        return render_template('hearing_form.html', case=case, block=block, block_id=block_id,
+                                               documents=documents, conflict=True), 409
                 flash('Bloque del guion guardado.')
                 return redirect(url_for('case_view', case_id=case_id, _anchor=f'bloque-{block_id}'), code=303)
             except ValueError as exception:
@@ -639,12 +844,17 @@ def create_app():
         action = request.form.get('confirmation')
         if action not in ('confirm', 'clear'):
             abort(400)
+        updated = db().execute('''
+            UPDATE cases SET stages_confirmed_by=%s, stages_confirmed_at=CASE WHEN %s THEN now() END
+            WHERE id=%s AND xmin::text=%s AND (stages_confirmed_at IS NULL)=%s
+        ''', (g.user['id'] if action == 'confirm' else None, action == 'confirm', case_id,
+              request.form.get('revision'), action == 'confirm'))
+        if not updated.rowcount:
+            flash('Las etapas o la ficha cambiaron. Revisa la versión actual.', 'error')
+            return case_view(case_id), 409
         if action == 'confirm':
-            db().execute('UPDATE cases SET stages_confirmed_by = %s, stages_confirmed_at = now() WHERE id = %s',
-                         (g.user['id'], case_id))
             flash('Se registró tu confirmación de las cuatro etapas.')
         else:
-            db().execute('UPDATE cases SET stages_confirmed_by = NULL, stages_confirmed_at = NULL WHERE id = %s', (case_id,))
             flash('Se retiró la confirmación manual de las etapas.')
         return redirect(url_for('case_view', case_id=case_id, _anchor='etapas'), code=303)
 
@@ -662,8 +872,11 @@ def create_app():
             reports = [analyze_pdf(content, pages) for _, pages, content in files]
             connection = db()
             with connection.transaction():
-                created = sum(store_document(connection, case_id, file, report) for file, report in zip(files, reports))
-            flash(f'PDF cargados: {len(files)}. Borradores de actuación: {created}.')
+                results = [store_document(connection, case_id, file, report) for file, report in zip(files, reports)]
+            imported = [count for count in results if count is not None]
+            flash(f'PDF cargados: {len(imported)}. Borradores de actuación: {sum(imported)}.')
+            if len(imported) < len(files):
+                flash(f'PDF duplicados omitidos: {len(files) - len(imported)}.')
         except ValueError as exception:
             flash(str(exception), 'error')
         return redirect(url_for('case_view', case_id=case_id, _anchor='documentos'), code=303)
@@ -676,8 +889,20 @@ def create_app():
             values = fields([('drive_link', 'Enlace de Google Drive', 2000, True),
                              ('drive_title', 'Nombre del PDF de Drive', 255, False)])
             address = normalize_drive_link(values['drive_link'])
-            save_drive_document(db(), case_id, values['drive_title'], address)
-            flash('PDF vinculado desde Google Drive.')
+            try:
+                file = document_upload(download_drive_pdf(address, PDF_LIMIT))
+            except ValueError as exc:
+                file = None
+                warning = str(exc)
+            report = analyze_pdf(file[2], file[1]) if file else None
+            name = values['drive_title'] or (file[0] if file else '')
+            connection = db()
+            with connection.transaction():
+                save_drive_document(connection, case_id, name, address, file, report)
+            if report:
+                flash('PDF vinculado y analizado desde Google Drive.')
+            else:
+                flash(f'Enlace guardado sin analizar. {warning}', 'error')
         except UniqueViolation:
             flash('Ese archivo de Drive ya está vinculado a este expediente.', 'error')
         except ValueError as exception:
@@ -689,26 +914,53 @@ def create_app():
     def analyze_document_stages(case_id, document_id):
         case_access(case_id)
         document = db().execute('''
-            SELECT d.filename, d.page_count, b.content FROM documents d
-            JOIN document_contents b ON b.document_id = d.id
+            SELECT d.filename, d.page_count, d.drive_url, b.content FROM documents d
+            LEFT JOIN document_contents b ON b.document_id = d.id
             WHERE d.case_id = %s AND d.id = %s
         ''', (case_id, document_id)).fetchone()
         if document is None:
             abort(404)
-        file = (document['filename'], document['page_count'], document['content'])
-        report = analyze_pdf(file[2], file[1])
         connection = db()
         try:
+            if document['drive_url']:
+                _, pages, content = document_upload(download_drive_pdf(document['drive_url'], PDF_LIMIT))
+            else:
+                pages, content = document['page_count'], document['content']
+            file = (document['filename'], pages, content)
+            report = analyze_pdf(content, pages)
             with connection.transaction():
-                validate_pdf_for_case(connection, case_id, file, report)
-                updated = connection.execute('''
-                    UPDATE documents SET stage_analysis = %s, activity_analysis_at = now() WHERE id = %s AND case_id = %s
-                ''', (Jsonb(report.stored_analysis()), document_id, case_id))
-                if not updated.rowcount:
+                report.validate_reference(lock_case_for_upload(connection, case_id, report), file[0])
+                previous = connection.execute('''
+                    SELECT stage_analysis FROM documents WHERE id=%s AND case_id=%s FOR UPDATE
+                ''', (document_id, case_id)).fetchone()
+                if previous is None:
                     abort(404)
+                prior = previous['stage_analysis'] or {}
+                coverage = prior.get('_coverage') or {}
+                include = request.form.get('annex', '')
+                if include:
+                    expected = coverage.get('annexes', {}).get(include)
+                    if not expected or include not in report.annexes:
+                        raise ValueError('El anexo cambió. Analiza el PDF y revisa las actuaciones de nuevo.')
+                analysis = report.stored_analysis(prior, include)
+                digest = sha256(content).hexdigest()
+                if document['drive_url']:
+                    if coverage.get('digest', digest) != digest:
+                        raise ValueError('El contenido del enlace cambió. Vincula la nueva versión como otro PDF.')
+                    if not coverage.get('digest') and duplicate_pdf(connection, case_id, content, digest, document_id):
+                        raise ValueError('Este PDF ya está registrado en el expediente.')
+                    analysis['_coverage']['pages'] = pages
+                analysis['_coverage']['digest'] = digest
+                if include and expected['items'] != analysis['_coverage']['annexes'][include]['items']:
+                    raise ValueError('Las actuaciones detectadas cambiaron. Analiza el PDF antes de incluirlas.')
+                connection.execute('''
+                    UPDATE documents SET stage_analysis = %s, activity_analysis_at = now() WHERE id = %s AND case_id = %s
+                ''', (Jsonb(analysis), document_id, case_id))
                 fill_case_sheet(connection, case_id, report.sheet)
-                created = save_pdf_drafts(connection, case_id, document_id, file, report.drafts, g.user['id'])
-            flash(f'Etapas con referencias: {len(report.stages)} de {len(STAGES)}. Borradores nuevos: {created}.')
+                reconcile_excluded_pages(connection, document_id, report, analysis)
+                drafts = report.drafts + report.annexes.get(include, [])
+                created = save_pdf_drafts(connection, case_id, document_id, file, drafts, g.user['id'])
+            flash(f'Etapas con referencias: {len(STAGES.keys() & analysis.keys())} de {len(STAGES)}. Borradores nuevos: {created}.')
         except ValueError as exception:
             flash(str(exception), 'error')
         return redirect(url_for('case_view', case_id=case_id, _anchor='etapas'), code=303)
@@ -738,7 +990,8 @@ def create_app():
         documents = list_documents(case_id)
         activity = {}
         if activity_id is not None:
-            activity = db().execute('SELECT * FROM activities WHERE case_id = %s AND id = %s AND pdf_state IS DISTINCT FROM %s',
+            activity = db().execute('''SELECT *, xmin::text AS revision FROM activities
+                                     WHERE case_id = %s AND id = %s AND NOT pdf_excluded AND pdf_state IS DISTINCT FROM %s''',
                                     (case_id, activity_id, 'discarded')).fetchone()
             if activity is None:
                 abort(404)
@@ -762,23 +1015,40 @@ def create_app():
                 data.update(stage=stage, event_date=event_date, document_id=doc, page_from=start, page_to=end,
                             case_id=case_id, created_by=g.user['id'], id=activity_id)
                 if activity_id is None:
-                    result = db().execute('''
-                        INSERT INTO activities (case_id, created_by, stage, event_date, title, kind, entity, folio,
-                                                summary, excerpt, document_id, page_from, page_to)
-                        VALUES (%(case_id)s, %(created_by)s, %(stage)s, %(event_date)s, %(title)s, %(kind)s,
-                                %(entity)s, %(folio)s, %(summary)s, %(excerpt)s, %(document_id)s, %(page_from)s, %(page_to)s)
-                        RETURNING id
-                    ''', data).fetchone()
-                    activity_id = result['id']
+                    with db().transaction():
+                        lock_case_for_upload(db(), case_id, None)
+                        existing = db().execute('''
+                            SELECT id FROM activities WHERE case_id=%(case_id)s AND pdf_key IS NULL
+                              AND stage=%(stage)s AND event_date=%(event_date)s AND title=%(title)s
+                              AND kind=%(kind)s AND entity=%(entity)s AND folio=%(folio)s
+                              AND summary=%(summary)s AND excerpt=%(excerpt)s
+                              AND document_id IS NOT DISTINCT FROM %(document_id)s
+                              AND page_from IS NOT DISTINCT FROM %(page_from)s AND page_to IS NOT DISTINCT FROM %(page_to)s
+                            ORDER BY id LIMIT 1
+                        ''', data).fetchone()
+                        if existing:
+                            flash('Esta actuación ya estaba registrada. Se abrió el registro existente.')
+                            return redirect(url_for('activity_view', case_id=case_id, activity_id=existing['id']), code=303)
+                        result = db().execute('''
+                            INSERT INTO activities (case_id, created_by, stage, event_date, title, kind, entity, folio,
+                                                    summary, excerpt, document_id, page_from, page_to)
+                            VALUES (%(case_id)s, %(created_by)s, %(stage)s, %(event_date)s, %(title)s, %(kind)s,
+                                    %(entity)s, %(folio)s, %(summary)s, %(excerpt)s, %(document_id)s, %(page_from)s, %(page_to)s)
+                            RETURNING id
+                        ''', data).fetchone()
+                        activity_id = result['id']
                 else:
+                    data['revision'] = request.form.get('revision')
                     updated = db().execute('''
-                        UPDATE activities SET stage=%(stage)s, event_date=%(event_date)s, title=%(title)s, kind=%(kind)s,
+                        UPDATE activities SET manually_edited=true, stage=%(stage)s, event_date=%(event_date)s, title=%(title)s, kind=%(kind)s,
                             entity=%(entity)s, folio=%(folio)s, summary=%(summary)s, excerpt=%(excerpt)s,
                             document_id=%(document_id)s, page_from=%(page_from)s, page_to=%(page_to)s
-                        WHERE case_id=%(case_id)s AND id=%(id)s AND pdf_state IS DISTINCT FROM 'discarded'
+                        WHERE case_id=%(case_id)s AND id=%(id)s AND NOT pdf_excluded AND pdf_state IS DISTINCT FROM 'discarded'
+                            AND xmin::text=%(revision)s
                     ''', data)
                     if not updated.rowcount:
-                        abort(404)
+                        return render_template('activity_form.html', case=case, activity=activity, activity_id=activity_id,
+                                               documents=documents, conflict=True), 409
                 flash('Actuación guardada.')
                 return redirect(url_for('activity_view', case_id=case_id, activity_id=activity_id), code=303)
             except ValueError as exception:
@@ -791,8 +1061,8 @@ def create_app():
     def activity_view(case_id, activity_id):
         case = case_access(case_id)
         activity = db().execute('''
-            SELECT a.*, d.filename, d.drive_url FROM activities a LEFT JOIN documents d ON d.id = a.document_id
-            WHERE a.case_id = %s AND a.id = %s AND a.pdf_state IS DISTINCT FROM 'discarded'
+            SELECT a.*, a.xmin::text AS revision, d.filename, d.drive_url FROM activities a LEFT JOIN documents d ON d.id = a.document_id
+            WHERE a.case_id = %s AND a.id = %s AND NOT a.pdf_excluded AND a.pdf_state IS DISTINCT FROM 'discarded'
         ''', (case_id, activity_id)).fetchone()
         if not activity:
             abort(404)
@@ -806,10 +1076,12 @@ def create_app():
         if action not in ('confirmed', 'discarded'):
             abort(400)
         updated = db().execute('''
-            UPDATE activities SET pdf_state=%s WHERE case_id=%s AND id=%s AND pdf_state='draft'
-        ''', (action, case_id, activity_id))
+            UPDATE activities SET pdf_state=%s WHERE case_id=%s AND id=%s AND NOT pdf_excluded AND pdf_state='draft'
+              AND xmin::text=%s
+        ''', (action, case_id, activity_id, request.form.get('revision')))
         if not updated.rowcount:
-            abort(404)
+            flash('El borrador cambió. Revisa la versión actual antes de confirmar o descartar.', 'error')
+            return case_view(case_id), 409
         flash('Actuación confirmada.' if action == 'confirmed' else 'Borrador descartado.')
         return redirect(url_for('case_view', case_id=case_id, _anchor='cronologia'), code=303)
 
@@ -820,7 +1092,7 @@ def create_app():
             SELECT a.page_from, a.page_to, b.content FROM activities a
             JOIN document_contents b ON b.document_id = a.document_id
             JOIN case_members m ON m.case_id = a.case_id AND m.user_id = %s
-            WHERE a.case_id = %s AND a.id = %s AND a.page_from IS NOT NULL AND a.pdf_state IS DISTINCT FROM 'discarded'
+            WHERE a.case_id = %s AND a.id = %s AND NOT a.pdf_excluded AND a.page_from IS NOT NULL AND a.pdf_state IS DISTINCT FROM 'discarded'
         ''', (g.user['id'], case_id, activity_id)).fetchone()
         if source is None:
             abort(404)
@@ -858,11 +1130,14 @@ def create_app():
                 else:
                     flash('Acceso concedido.')
             else:
-                connection.execute('''
+                removed = connection.execute('''
                     DELETE FROM case_members m USING users u
                     WHERE m.case_id = %s AND m.role = 'editor' AND m.user_id = u.id AND u.username = %s
                 ''', (case_id, username))
-                flash('Acceso retirado.')
+                if removed.rowcount:
+                    flash('Acceso retirado.')
+                else:
+                    error = 'El usuario no existe o no tiene acceso como editor de este expediente.'
             if error is None:
                 return redirect(url_for('case_members', case_id=case_id), code=303)
         members = connection.execute('''
@@ -893,6 +1168,8 @@ def source_pages(documents):
     last = end if end is not None else start
     if not 1 <= start <= last <= 2_147_483_647:
         raise ValueError('Ingresa un rango de páginas válido.')
-    if document['page_count'] is not None and last > document['page_count']:
+    if document['page_count'] is None:
+        raise ValueError('Analiza el PDF de Drive antes de indicar páginas.')
+    if last > document['page_count']:
         raise ValueError(f'El rango debe estar dentro de las {document["page_count"]} páginas del PDF.')
     return document['id'], start, end

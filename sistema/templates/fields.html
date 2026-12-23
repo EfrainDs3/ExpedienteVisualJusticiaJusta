@@ -16,6 +16,16 @@
 
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
 
+{% macro edit_revision(record) %}
+  {% if record.revision %}
+    <input type="hidden" name="revision" value="{{ request.form.get('revision', '') if request.method == 'POST' else record.revision }}">
+    {% if conflict %}
+      <p role="alert" class="system-notice system-error">Hay una versión más reciente. Tus cambios siguen aquí sin guardar.
+        <a href="{{ request.path }}" target="_blank" rel="noopener">Abrir la versión actual</a> para comparar y aplicar tus cambios.</p>
+    {% endif %}
+  {% endif %}
+{% endmacro %}
+
 {% macro field(name, label, value='', type='text', required=false, limit=none, minimum=none, autocomplete=none) %}
   <label class="field">
     <span class="field-label">{{ label }}</span>

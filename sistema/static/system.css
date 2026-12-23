@@ -203,6 +203,8 @@
 .hearing-text { font: 1.12rem/1.7 Georgia, serif; margin-bottom: 0; }
 .hearing-script-card > a { display: inline-block; margin-top: 10px; overflow-wrap: anywhere; }
 .hearing-reader { max-width: 890px; margin: auto; }
+.hearing-reader-heading > div { min-width: 0; }
+.hearing-reader-heading .eyebrow { overflow-wrap: anywhere; white-space: normal; }
 .hearing-reading-card { padding: clamp(18px, 4vw, 32px); }
 .hearing-reading-card .hearing-text { font-size: var(--script-size, 1.3rem); }
 .hearing-reading-card[data-reading-size="-1"] { --script-size: 1.1rem; }

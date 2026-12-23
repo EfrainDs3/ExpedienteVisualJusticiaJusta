@@ -8,6 +8,7 @@
   <p class="muted">También se eliminarán sus PDFs y actuaciones. Esta acción es permanente.</p>
   <form class="system-actions case-delete-actions" method="post">
     {{ csrf() }}
+    <input type="hidden" name="revision" value="{{ case.revision }}">
     <a class="button" href="{{ url_for('case_list') }}">Cancelar</a>
     <button class="button button-danger" type="submit" name="confirmation" value="delete">Eliminar expediente</button>
   </form>
