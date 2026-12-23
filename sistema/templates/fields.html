@@ -1,3 +1,19 @@
+{% macro icon(key) %}
+  {% set paths = {
+    'folder': 'M3 7V5a1 1 0 0 1 1-1h6l2 3h8a1 1 0 0 1 1 1v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7ZM3 10h18',
+    'exit': 'M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5',
+    'plus': 'M12 4v16M4 12h16',
+    'search': 'M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0ZM16 16l5 5',
+    'upload': 'M12 16V3M6 9l6-6 6 6M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4',
+    'file': 'M5 3h9l5 5v13H5ZM14 3v6h5M9 13h6M9 17h4',
+    'link': 'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+    'lock': 'M5 10h14v11H5ZM8 10V7a4 4 0 0 1 8 0v3M12 15v2',
+    'user': 'M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0ZM4 21v-2a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v2',
+    'arrow': 'M4 12h16m-6-6 6 6-6 6'
+  } %}
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ paths[key] }}"/></svg>
+{% endmacro %}
+
 {% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
 
 {% macro field(name, label, value='', type='text', required=false, limit=none, minimum=none, autocomplete=none) %}
@@ -17,7 +33,10 @@
 {% macro error_message(error) %}{% if error %}<p class="system-notice system-error" role="alert">{{ error }}</p>{% endif %}{% endmacro %}
 
 {% macro back_link(href, label) %}
-  <a class="back-link" href="{{ href }}"><span class="back-link-arrow" aria-hidden="true">←</span><span>{{ label }}</span></a>
+  <a class="back-link" href="{{ href }}">
+    <span class="back-link-arrow">{{ icon('arrow') }}</span>
+    <span><span class="screen-reader-only">Volver a </span>{{ label }}</span>
+  </a>
 {% endmacro %}
 
 {% macro pdf_picker(name, description, multiple=false, required=false) %}
@@ -26,7 +45,7 @@
   <label class="pdf-picker" data-pdf-picker>
     <span class="screen-reader-only">{{ label }}</span>
     <input class="screen-reader-only" name="{{ name }}" type="file" accept="application/pdf,.pdf" aria-describedby="{{ description }}"{% if multiple %} multiple{% endif %}{% if required %} required{% endif %}>
-    <span class="pdf-picker-arrow" aria-hidden="true">↑</span>
+    <span class="pdf-picker-arrow">{{ icon('upload') }}</span>
     <span class="pdf-picker-name" data-pdf-name aria-hidden="true">{{ label }}</span>
   </label>
   {% if drive %}

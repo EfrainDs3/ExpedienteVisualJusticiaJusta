@@ -1,19 +1,20 @@
 {% extends 'base.html' %}
-{% from 'fields.html' import csrf, field, error_message with context %}
+{% from 'fields.html' import csrf, field, error_message, icon with context %}
 {% set title = 'Ingresar' %}
 {% block content %}
 <section class="login-layout">
   <div class="login-intro">
     <h1>Expediente Visual</h1>
-    <p>Organiza tus casos, consulta sus actuaciones y abre los documentos del expediente.</p>
+    <p>Gestión de expedientes y preparación de audiencias.</p>
   </div>
   <form class="system-panel system-form login-form" method="post">
+    <div class="brand-logo"><span><img src="{{ url_for('static', filename='logo-justicia-justa.png') }}" alt="Justicia Justa · Abogados Penalistas"></span></div>
     <h2>Iniciar sesión</h2>
     {{ error_message(error) }}
     {{ csrf() }}
-    {{ field('username', 'Usuario', request.form.get('username', ''), required=true, limit=50, autocomplete='username') }}
-    {{ field('password', 'Contraseña', type='password', required=true, limit=256, autocomplete='current-password') }}
-    <button class="button primary" type="submit">Ingresar</button>
+    <div class="login-input">{{ icon('user') }}{{ field('username', 'Usuario', request.form.get('username', ''), required=true, limit=50, autocomplete='username') }}</div>
+    <div class="login-input">{{ icon('lock') }}{{ field('password', 'Contraseña', type='password', required=true, limit=256, autocomplete='current-password') }}</div>
+    <button class="button primary" type="submit">Ingresar {{ icon('arrow') }}</button>
   </form>
 </section>
 {% endblock %}

@@ -19,7 +19,7 @@ from flask import (
 from pypdf import PdfReader, PdfWriter
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from .drive_links import normalize_drive_link
+from .drive_links import download_drive_pdf, normalize_drive_link
 from .intake import analyze_pdf, suggest_case
 
 
@@ -183,9 +183,17 @@ def fill_case_sheet(connection, case_id, sheet):
         flash('La audiencia detectada difiere de la ficha. Revisa la fecha y el lugar en «Editar ficha».')
 
 
-def save_drive_document(connection, case_id, name, address):
-    connection.execute('INSERT INTO documents (case_id, filename, drive_url, uploaded_by) VALUES (%s, %s, %s, %s)',
-                       (case_id, name or 'PDF de Google Drive', address, g.user['id']))
+def save_drive_document(connection, case_id, name, address, file=None, report=None):
+    if report:
+        validate_pdf_for_case(connection, case_id, file, report)
+    document = connection.execute('''
+        INSERT INTO documents (case_id, filename, drive_url, uploaded_by, stage_analysis, activity_analysis_at)
+        VALUES (%s, %s, %s, %s, %s, CASE WHEN %s THEN now() END) RETURNING id
+    ''', (case_id, name or 'PDF de Google Drive', address, g.user['id'],
+          Jsonb(report.stored_analysis()) if report else None, bool(report))).fetchone()
+    if report:
+        fill_case_sheet(connection, case_id, report.sheet)
+        save_pdf_drafts(connection, case_id, document['id'], file, report.drafts, g.user['id'])
 
 
 def pdf_response(content, name):
@@ -258,7 +266,7 @@ def create_app():
         response.headers['Cross-Origin-Resource-Policy'] = 'same-origin'
         policy = {directive: "'self'" for directive in ('style-src', 'img-src', 'frame-src', 'script-src',
                                                        'connect-src', 'form-action', 'frame-ancestors')}
-        policy.update({'default-src': "'none'", 'base-uri': "'none'"})
+        policy.update({'default-src': "'none'", 'base-uri': "'none'", 'font-src': "'self'"})
         if drive_config and request.endpoint in ('case_create', 'case_view') and response.mimetype == 'text/html':
             policy['script-src'] += ' https://accounts.google.com/gsi/client https://apis.google.com https://www.gstatic.com'
             policy['style-src'] += ' https://accounts.google.com/gsi/style https://docs.google.com https://www.gstatic.com'
@@ -397,6 +405,12 @@ def create_app():
                     raise ValueError('Pega el enlace de Drive para guardar el nombre del PDF.')
                 selected = request.files.get('document')
                 original = document_upload(selected) if selected and selected.filename else None
+                drive_digest = request.form.get('drive_digest')
+                from_drive = drive_address and drive_digest and not original
+                if from_drive:
+                    original = document_upload(download_drive_pdf(drive_address, PDF_LIMIT))
+                    if sha256(original[2]).hexdigest() != drive_digest:
+                        raise ValueError('El PDF de Drive cambió. Vuelve a pegar el enlace y revisa los datos.')
                 report = analyze_pdf(original[2], original[1]) if original is not None else None
                 connection = db()
                 with connection.transaction():
@@ -404,10 +418,14 @@ def create_app():
                         INSERT INTO cases (created_by, reference, title, summary) VALUES (%s, %s, %s, %s) RETURNING id
                     ''', (g.user['id'], data['reference'], data['title'], data['summary'])).fetchone()
                     connection.execute('INSERT INTO case_members VALUES (%s, %s, %s)', (result['id'], g.user['id'], 'owner'))
-                    if original is not None:
-                        store_document(connection, result['id'], original, report)
-                    if drive_address is not None:
-                        save_drive_document(connection, result['id'], data['drive_title'], drive_address)
+                    if from_drive:
+                        save_drive_document(connection, result['id'], data['drive_title'] or original[0],
+                                            drive_address, original, report)
+                    else:
+                        if original is not None:
+                            store_document(connection, result['id'], original, report)
+                        if drive_address is not None:
+                            save_drive_document(connection, result['id'], data['drive_title'], drive_address)
                 target = url_for('case_view', case_id=result['id'])
                 return (jsonify(location=target), 201) if json_response else redirect(target, code=303)
             except UniqueViolation:
@@ -422,13 +440,19 @@ def create_app():
     @require_login
     def case_pdf_analysis():
         selected = request.files.get('document')
-        if not selected or not selected.filename:
-            return jsonify(error='Selecciona un PDF del expediente.'), 400
+        link = request.form.get('drive_link', '').strip()
         try:
+            if link:
+                selected = download_drive_pdf(link, PDF_LIMIT)
+            if not selected or not selected.filename:
+                return jsonify(error='Selecciona un PDF del expediente.'), 400
             name, pages, content = document_upload(selected)
         except ValueError as exception:
             return jsonify(error=str(exception)), 400
-        return jsonify(suggest_case(name, content, pages))
+        suggestion = suggest_case(name, content, pages)
+        if link:
+            suggestion.update(drive_title=name, drive_digest=sha256(content).hexdigest())
+        return jsonify(suggestion)
 
     @app.get('/expedientes/<int:case_id>')
     @require_login

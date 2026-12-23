@@ -1,6 +1,7 @@
 """Regression checks: docker compose exec -T web python -m unittest sistema.test_pdf"""
 
 from datetime import datetime
+from email.message import Message
 from hashlib import sha256
 from io import BytesIO
 from pathlib import Path
@@ -98,6 +99,41 @@ class PdfWorkflowTests(TestCase):
             return self.client.post('/expedientes/1/documentos', data={
                 'csrf': 'test', 'documents': (BytesIO(self.content), 'prueba.pdf'),
             }, follow_redirects=True)
+
+    @patch('sistema.drive_links.HTTPSConnection')
+    def test_drive_link_preview_and_save(self, connect):
+        response = connect.return_value.getresponse.return_value.__enter__.return_value
+        response.status = 200
+        response.headers = Message()
+        response.headers['Content-Type'] = 'application/pdf'
+        response.headers['Content-Disposition'] = 'attachment; filename="caso.pdf"'
+        response.length = None
+        response.read1.side_effect = [self.content, b'', self.content, b'']
+        text = 'EXPEDIENTE: 00001-2019-20-2208-JR-PE-03\nSENTENCIA\n' + NOTICE + '\n' + COMPLAINTS[0]
+        data = {'csrf': 'test', 'drive_link': 'https://drive.google.com/file/d/sample/view?resourcekey=key'}
+        with patch.object(intake, 'pdf_text', return_value=([text], False, '')):
+            preview = self.client.post('/expedientes/leer-pdf', data=data).json
+            self.assertEqual(preview['drive_title'], 'caso.pdf')
+            self.assertEqual(preview['reference'], '00001-2019-20-2208-JR-PE-03')
+            self.assertEqual(preview['title'], 'Sentencia')
+            self.assertIn('Sentencia', preview['summary'])
+            data.update({key: preview[key] for key in ('reference', 'title', 'summary', 'drive_digest')})
+            result = self.client.post('/expedientes/nuevo', data=data, follow_redirects=True)
+        self.assertIn('Sala 3', result.text)
+        self.assertIn('Abrir en Drive', result.text)
+        self.assertIn('resourcekey=key', connect.return_value.request.call_args.args[1])
+        self.assertIsNone(self.db.execute('SELECT document_id FROM document_contents').fetchone())
+        self.assertIsNotNone(self.db.execute('SELECT id FROM activities').fetchone())
+
+    @patch('sistema.drive_links.HTTPSConnection')
+    def test_private_drive_link_and_bad_domain(self, connect):
+        data = {'csrf': 'test', 'drive_link': 'https://example.com/file/d/sample/view'}
+        self.assertEqual(self.client.post('/expedientes/leer-pdf', data=data).status_code, 400)
+        connect.assert_not_called()
+        data['drive_link'] = 'https://drive.google.com/open?id=sample'
+        connect.return_value.getresponse.return_value.__enter__.return_value.status = 302
+        result = self.client.post('/expedientes/leer-pdf', data=data)
+        self.assertIn('permisos', result.json['error'])
 
     def test_mismatch_blocks_upload_and_reanalysis(self):
         foreign = 'EXPEDIENTE: 99999-2026-10-1234-JR-PE-03\n' + NOTICE

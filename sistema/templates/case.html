@@ -10,7 +10,7 @@
 {{ back_link(url_for('case_list'), 'Mis expedientes') }}
 <div class="case-workspace">
   <aside class="case-index" aria-label="Índice del expediente">
-    <div class="case-index-context"><span>{{ case.reference }}</span><strong>{{ case.title }}</strong></div>
+    <div class="case-index-context"><strong>Índice del expediente</strong></div>
     <nav aria-label="Secciones del expediente" data-case-index>
       <a href="#ficha">Ficha del expediente</a>
       <a href="#etapas">Etapas del proceso</a>
@@ -65,6 +65,7 @@
 <nav class="system-stages" aria-label="Filtrar por etapa procesal">
   {% for key, label in stages.items() %}
     <a class="system-stage{% if key == active_stage %} selected{% endif %}" href="{{ url_for('case_view', case_id=case.id, etapa=key, buscar=term, _anchor='cronologia') }}"{% if key == active_stage %} aria-current="true"{% endif %}>
+      <span class="stage-milestone{% if case.stages_confirmed_at or stage_sources[key] %} has-evidence{% endif %}" aria-hidden="true">{{ '✓' if case.stages_confirmed_at else loop.index }}</span>
       <strong>{{ label }}</strong>
       <span class="tag{% if case.stages_confirmed_at or stage_sources[key] %} green{% endif %}">{{ 'Confirmada' if case.stages_confirmed_at else 'Referencia en PDF' if stage_sources[key] else 'Por verificar' }}</span>
       <span>{{ counts.get(key, 0) }} {{ 'registrada' if counts.get(key) == 1 else 'registradas' }}{% if drafts.get(key) %} · {{ drafts[key] }} por revisar{% endif %}</span>
@@ -128,7 +129,7 @@
       {% for document in documents %}
       <li><div><strong>{{ document.filename }}</strong>
         {% if document.drive_url %}
-          <p>Enlace de Google Drive</p>
+          <p>Enlace de Google Drive{% if document.coverage and document.coverage.warning %} · Análisis parcial · {{ document.coverage.warning }}{% endif %}</p>
         {% elif document.coverage %}
           <p>{{ document.page_count }} {{ 'página' if document.page_count == 1 else 'páginas' }}
             {% if document.coverage.warning %} · <strong>Análisis parcial</strong> · {{ document.coverage.warning }}

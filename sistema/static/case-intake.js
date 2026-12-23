@@ -6,7 +6,10 @@ const submit = form.querySelector('button[type="submit"]');
 const status = form.querySelector('#intake-status');
 const stageCheck = form.querySelector('[data-stage-check]');
 const saveError = form.querySelector('[data-save-error]');
-const fieldNames = ['reference', 'title', 'summary'];
+const driveLink = form.elements.drive_link;
+const fieldNames = ['reference', 'title', 'summary', 'drive_title'];
+let driveDigest = '';
+let pendingLink;
 const suggestions = new Map();
 const uploadLimit = 20 * 1024 * 1024;
 let analysis;
@@ -39,7 +42,9 @@ async function responseData(response) {
   return data;
 }
 
-fileInput.addEventListener('change', async () => {
+function resetAnalysis() {
+  clearTimeout(pendingLink);
+  driveDigest = '';
   analysis?.abort();
   analysis = undefined;
   saveError.hidden = true;
@@ -50,10 +55,24 @@ fileInput.addEventListener('change', async () => {
   suggestions.clear();
   stageCheck.hidden = true;
   report('');
+}
 
+driveLink.addEventListener('input', () => {
+  if (fileInput.files.length) return;
+  resetAnalysis();
+  if (!driveLink.value.trim() || !driveLink.validity.valid) return;
+  submit.disabled = true;
+  pendingLink = setTimeout(analyzeSource, 400);
+});
+
+fileInput.addEventListener('change', analyzeSource);
+
+async function analyzeSource() {
+  resetAnalysis();
   const file = fileInput.files[0];
-  if (!file) return;
-  if (file.size > uploadLimit) {
+  const link = driveLink.value.trim();
+  if (!file && !link) return;
+  if (file && file.size > uploadLimit) {
     fileInput.value = '';
     fileInput.dispatchEvent(new Event('input'));
     report('El PDF puede pesar hasta 20 MiB. Elige otro archivo.', 'error');
@@ -63,23 +82,25 @@ fileInput.addEventListener('change', async () => {
   const controller = new AbortController();
   analysis = controller;
   submit.disabled = true;
-  report('Leyendo el PDF. Los documentos escaneados pueden tardar unos segundos.');
+  report(file ? 'Leyendo el PDF…' : 'Leyendo el PDF desde Google Drive…');
   const body = new FormData();
   body.set('csrf', form.elements.csrf.value);
-  body.set('document', file);
+  if (file) body.set('document', file);
+  else body.set('drive_link', link);
   try {
     const response = await fetch(form.dataset.pdfAnalysis, {
       method: 'POST', body, signal: controller.signal, headers: { Accept: 'application/json' },
     });
     const data = await responseData(response);
     if (analysis !== controller) return;
+    driveDigest = data.drive_digest || '';
     showStages(data.stages);
 
     for (const name of fieldNames) {
       const field = form.elements.namedItem(name);
       if (!field.value.trim() && data[name]) {
         field.value = data[name];
-        suggestions.set(name, data[name]);
+        suggestions.set(name, field.value);
       }
     }
 
@@ -102,15 +123,17 @@ fileInput.addEventListener('change', async () => {
       submit.disabled = false;
     }
   }
-});
+}
 
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (analysis || submit.disabled) return;
   const body = new FormData(form);
+  if (driveDigest) body.set('drive_digest', driveDigest);
   submit.disabled = true;
   fileInput.disabled = true;
-  submit.textContent = 'Guardando…';
+  driveLink.disabled = true;
+  submit.querySelector('span').textContent = 'Guardando…';
   saveError.hidden = true;
   try {
     const response = await fetch(form.action, { method: 'POST', body, headers: { Accept: 'application/json' } });
@@ -122,6 +145,7 @@ form.addEventListener('submit', async event => {
   } finally {
     submit.disabled = false;
     fileInput.disabled = false;
-    submit.textContent = 'Crear expediente';
+    driveLink.disabled = false;
+    submit.querySelector('span').textContent = 'Crear expediente';
   }
 });

@@ -1,16 +1,28 @@
 {% extends 'base.html' %}
-{% from 'fields.html' import csrf with context %}
+{% from 'fields.html' import csrf, icon with context %}
 {% set title = 'Mis expedientes' %}
-{% block scripts %}<script src="{{ url_for('static', filename='case-delete.js') }}" defer></script>{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='case-delete.js') }}" defer></script>
+<script src="{{ url_for('static', filename='case-filter.js') }}" defer></script>
+{% endblock %}
 {% block content %}
 <header class="system-heading system-heading--brand">
-  <div><h1>Mis expedientes</h1><p>Consulta tus casos y los expedientes que comparten contigo.</p></div>
-  <a class="button primary" href="{{ url_for('case_create') }}">Nuevo expediente</a>
+  <h1>Mis expedientes</h1>
+  <a class="button primary" href="{{ url_for('case_create') }}">{{ icon('plus') }} Nuevo expediente</a>
 </header>
 {% if cases %}
+  <div class="case-tools" hidden>
+    <div role="group" aria-label="Filtrar expedientes">
+      {% for value, label in [('', 'Todos'), ('owner', 'Propios'), ('editor', 'Compartidos')] %}
+        <button type="button" data-role="{{ value }}" aria-pressed="{{ 'false' if value else 'true' }}">{{ label }} <span>{{ (cases | selectattr('role', 'equalto', value) | list | length) if value else cases | length }}</span></button>
+      {% endfor %}
+    </div>
+    <label>{{ icon('search') }}<input type="search" aria-label="Buscar expedientes" placeholder="Buscar por número o título"></label>
+  </div>
   <ul class="case-list">
   {% for case in cases %}
-    <li class="case-list-row"><a class="case-list-item" href="{{ url_for('case_view', case_id=case.id) }}">
+    <li class="case-list-row" data-role="{{ case.role }}"><a class="case-list-item" href="{{ url_for('case_view', case_id=case.id) }}">
+      <span class="folder-mark">{{ icon('folder') }}</span>
       <span><span class="eyebrow">{{ case.reference }}</span><strong>{{ case.title }}</strong>{% if case.summary %}<span class="case-description">{{ case.summary | truncate(135) }}</span>{% endif %}</span>
       <span class="case-link-label">Abrir <span class="case-link-arrow" aria-hidden="true">→</span></span>
     </a>
@@ -24,6 +36,7 @@
     </li>
   {% endfor %}
   </ul>
+  <p class="system-panel system-empty" role="status" data-no-results hidden>Sin coincidencias. Prueba con otro número, título o filtro.</p>
   <dialog class="case-delete-dialog" data-case-delete-dialog aria-labelledby="case-delete-title" aria-describedby="case-delete-target case-delete-warning">
     <h2 id="case-delete-title">¿Seguro que quieres eliminar este expediente?</h2>
     <p id="case-delete-target"><strong data-delete-title></strong> <span class="muted" data-delete-reference></span></p>

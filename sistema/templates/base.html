@@ -1,3 +1,4 @@
+{% from 'fields.html' import icon %}
 <!doctype html>
 <html lang="es">
 <head>
@@ -10,8 +11,9 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='system.css') }}">
   {% block scripts %}{% endblock %}
 </head>
-<body>
+<body class="view-{{ request.endpoint }}">
   <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  {% if request.endpoint != 'login' %}
   <header class="system-header">
     <div class="system-header-inner">
       <a class="system-brand" href="{{ url_for('case_list') }}" aria-label="Justicia Justa, expedientes">
@@ -19,16 +21,17 @@
       </a>
       {% if g.user %}
         <nav class="system-nav" aria-label="Cuenta">
-          <a href="{{ url_for('case_list') }}">Expedientes</a>
-          <span class="system-user">{{ g.user.username }}</span>
+          <a href="{{ url_for('case_list') }}">{{ icon('folder') }} Expedientes</a>
+          <span class="system-user"><b>{{ g.user.username[:2] | upper }}</b>{{ g.user.username }}</span>
           <form method="post" action="{{ url_for('logout') }}">
             {% from 'fields.html' import csrf with context %}{{ csrf() }}
-            <button class="button small system-logout" type="submit">Salir</button>
+            <button class="button small system-logout" type="submit">{{ icon('exit') }} Salir</button>
           </form>
         </nav>
       {% endif %}
     </div>
   </header>
+  {% endif %}
   <main class="system-main" id="contenido">
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <p class="system-notice{% if category == 'error' %} system-error{% endif %}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
