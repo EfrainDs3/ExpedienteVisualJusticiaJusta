@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf, back_link with context %}
+{% set title = activity.title %}
+{% block content %}
+{{ back_link(url_for('case_view', case_id=case.id, _anchor='cronologia'), 'Cronología de ' ~ case.title) }}
+<header class="system-heading system-heading--brand">
+  <div><div class="eyebrow">{{ stages[activity.stage] }}</div><h1>{{ activity.title }}</h1></div>
+  <a class="button" href="{{ url_for('activity_form', case_id=case.id, activity_id=activity.id) }}">Editar actuación</a>
+</header>
+{% if activity.pdf_state == 'draft' %}
+<div class="system-notice activity-review">
+  <p><strong>Borrador detectado en el PDF.</strong> Revisa la fecha, la etapa y la página del original.</p>
+  <form class="system-actions" method="post" action="{{ url_for('activity_review', case_id=case.id, activity_id=activity.id) }}">
+    {{ csrf() }}
+    <button class="button primary" name="decision" value="confirmed" type="submit">Confirmar actuación</button>
+    <button class="button" name="decision" value="discarded" type="submit">Descartar borrador</button>
+  </form>
+</div>
+{% endif %}
+<div class="reader-columns{% if not activity.document_id or activity.drive_url %} reader-no-document{% endif %}">
+  <section class="system-panel system-panel-padded" aria-labelledby="detail-title">
+    <h2 id="detail-title">Datos de la actuación</h2>
+    <dl class="system-details">
+      <div><dt>Fecha</dt><dd>{{ activity.event_date.strftime('%d/%m/%Y') }}</dd></div>
+      <div><dt>Tipo</dt><dd>{{ activity.kind }}</dd></div>
+      {% if activity.entity %}<div><dt>Persona o entidad</dt><dd>{{ activity.entity }}</dd></div>{% endif %}
+      {% if activity.folio %}<div><dt>Folio</dt><dd>{{ activity.folio }}</dd></div>{% endif %}
+      {% if activity.page_from %}<div><dt>Páginas del PDF</dt><dd>{{ activity.page_from }}{% if activity.page_to and activity.page_from != activity.page_to %}–{{ activity.page_to }}{% endif %}</dd></div>{% endif %}
+    </dl>
+    {% if activity.summary %}<h3>Resumen</h3><p class="preserve-lines">{{ activity.summary }}</p>{% endif %}
+    {% if activity.excerpt %}<h3>Extracto transcrito</h3><p class="system-excerpt preserve-lines">{{ activity.excerpt }}</p>{% endif %}
+    {% if activity.drive_url %}
+      <a class="button" href="{{ url_for('document_view', case_id=case.id, document_id=activity.document_id) }}" target="_blank" rel="noopener">Abrir original en Google Drive ↗</a>
+    {% elif not activity.document_id %}<p class="system-hint">Esta actuación no tiene un PDF vinculado.</p>{% endif %}
+  </section>
+  {% if activity.document_id and not activity.drive_url %}
+    {% set original = url_for('document_view', case_id=case.id, document_id=activity.document_id) %}
+    {% set pdf = original ~ ('#page=' ~ activity.page_from if activity.page_from else '') %}
+    {% set preview = url_for('activity_preview', case_id=case.id, activity_id=activity.id) if activity.page_from else original %}
+    <section class="system-panel pdf-panel" aria-labelledby="pdf-title">
+      <div class="system-panel-heading"><div><h2 id="pdf-title">{{ 'Páginas vinculadas' if activity.page_from else 'Documento original' }}</h2><p>{{ activity.filename }}</p></div><a class="button small" href="{{ pdf }}" target="_blank" rel="noopener">Abrir original ↗</a></div>
+      <iframe src="{{ preview }}" title="PDF vinculado a {{ activity.title }}"></iframe>
+    </section>
+  {% endif %}
+</div>
+{% endblock %}

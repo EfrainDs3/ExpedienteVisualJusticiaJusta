@@ -1,5 +1,72 @@
 # Expediente Visual
 
+## Sistema privado con Docker
+
+La versión con servidor usa Flask y PostgreSQL. Cada cuenta ve los expedientes que creó o que le compartieron. La demo estática de `dist/` se abre por separado.
+
+### Iniciar en Windows
+
+Desde PowerShell, en la raíz del proyecto, genera `.env` una sola vez. Conserva los valores para que la base existente siga funcionando.
+
+```powershell
+if (-not (Test-Path -LiteralPath '.env')) {
+    @(
+        ('POSTGRES_PASSWORD=' + (py -c "import secrets; print(secrets.token_hex(32))")),
+        ('APP_DB_PASSWORD=' + (py -c "import secrets; print(secrets.token_hex(32))")),
+        ('APP_SECRET=' + (py -c "import secrets; print(secrets.token_hex(32))")),
+        'APP_PORT=8080',
+        'APP_COOKIE_SECURE=0'
+    ) | Set-Content -LiteralPath '.env' -Encoding Ascii
+}
+docker compose up -d --build
+docker compose exec web flask --app sistema usuario crear operador
+```
+
+Abre `http://localhost:8080/` e ingresa con esa cuenta. Para crear otra cuenta repite el último comando con otro usuario. `usuario cambiar-clave operador` cambia la contraseña e invalida las sesiones de esa cuenta. Usa `.env.example` como referencia en otros entornos.
+
+### Usar un expediente
+
+1. En **Nuevo expediente**, selecciona el PDF inicial. El sistema propone número, título y un resumen documental a partir de las primeras páginas. Muestra también las referencias que encontró para cada etapa. Al guardar, llena los campos vacíos de la ficha judicial con los datos identificados en el PDF. Puedes editar la ficha y también crear el expediente manualmente.
+2. En **Documentos PDF**, carga los originales. Cada carga admite hasta cuatro archivos, hasta 20 MiB por archivo y 64 MiB en total.
+3. Al guardar un PDF, la cronología recibe borradores de las actuaciones cuya fecha y página se pudieron identificar. Abre cada borrador para comprobarlo con el original y confirmarlo, editarlo o descartarlo. En **Registrar actuación** puedes agregar otras fichas manualmente. El folio se registra por separado de la numeración del visor PDF.
+4. Abre la actuación desde **Cronología** para consultar su ficha y las páginas vinculadas. El botón **Abrir original** permite consultar el PDF completo. Busca por los campos registrados o filtra por etapa.
+5. En **Etapas del expediente**, consulta las páginas de referencia. El titular puede confirmar que el caso recorrió las cuatro etapas. Esa confirmación queda registrada por separado. En **Acceso**, el titular puede agregar o retirar a un editor que ya tenga cuenta. Un editor puede cargar PDFs y registrar o editar actuaciones de ese expediente.
+6. El titular puede eliminar un expediente desde el icono de papelera en **Mis expedientes**. Al confirmar se eliminan también sus actuaciones y PDFs.
+7. En **Editar ficha**, registra el juzgado, el juez, la fecha de formalización, la audiencia y su alcance. En **Guion de audiencia**, añade bloques de apertura, prueba documental o cierre. Cada bloque admite una idea breve para retomar la exposición y una referencia a un PDF del caso. **Leer** abre el bloque con controles de tamaño e impresión.
+
+### Importar desde Google Drive
+
+Para abrir un PDF desde el expediente sin configurar Google Cloud, en Drive usa **Compartir → Copiar enlace** y pégalo en **Vincular enlace de Google Drive**, disponible tanto al crear un expediente como en **Documentos PDF**. El sistema guarda el enlace. El archivo y sus permisos se mantienen en Drive, que abre el original cuando el usuario tiene acceso. Puedes seleccionar el enlace como fuente de una actuación o de un bloque de audiencia. La extracción automática requiere subir el PDF como archivo. [Permisos de Google Drive](https://support.google.com/drive/answer/7166529)
+
+Con Google Cloud configurado, el botón **Desde Google Drive** aparece en **Nuevo expediente** y **Documentos PDF**. Al autorizar la selección, el navegador trae una copia de los PDFs que elegiste y el sistema la guarda en el expediente al pulsar **Crear expediente** o **Cargar PDFs**. Drive conserva sus archivos y la copia del expediente queda disponible para la audiencia. Las versiones posteriores se importan seleccionándolas de nuevo. El sistema usa el permiso por archivo `drive.file` y no guarda tokens de Google.
+
+Para habilitarlo, configura un proyecto de Google Cloud del estudio. Habilita **Google Picker API** y **Google Drive API**, configura el consentimiento OAuth y crea un cliente OAuth de tipo **Aplicación web** y una clave de API para el navegador. En el cliente registra el origen exacto desde el que se abre el sistema, por ejemplo `http://localhost:8080` para la prueba local y el origen HTTPS del servidor para el cliente. Restringe la clave de API a Google Picker API y Google Drive API. En la restricción de sitios web, agrega la dirección del sistema con `/*` al final y `https://docs.google.com/*`, que aloja el selector. Si el proyecto está en modo de prueba, agrega los correos autorizados como usuarios de prueba. [Guía de Google Picker](https://developers.google.com/workspace/drive/picker/guides/web-picker)
+
+Completa `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_API_KEY` y `GOOGLE_DRIVE_PROJECT_NUMBER` en el `.env` existente y recrea la aplicación con `docker compose up -d --build --no-deps web`. Usa el **número** del proyecto de Google Cloud para el último valor. Esta integración usa el cliente web y no necesita su secreto OAuth.
+
+Los metadatos y los binarios de los documentos se guardan en tablas separadas de PostgreSQL dentro del volumen `postgres_data`. El esquema de `sistema/schema.sql` se aplica al crear el volumen. La cuenta de la aplicación tiene permisos sobre las tablas y opera por separado de la cuenta administradora de PostgreSQL. Para generar y copiar una copia de respaldo que incluya los PDFs:
+
+```powershell
+docker compose exec -T db pg_dump -U expediente_admin -d expediente -Fc -f /tmp/expediente.dump
+docker compose cp db:/tmp/expediente.dump ./expediente.dump
+docker compose exec -T db rm -f /tmp/expediente.dump
+```
+
+Protege el archivo de respaldo igual que los expedientes. Para compartir el sistema por internet, despliega los contenedores en un servidor y configura HTTPS y `APP_COOKIE_SECURE=1`. La configuración de Compose de este proyecto escucha en la interfaz local. El autocompletado toma los datos de las primeras ocho páginas. La detección de etapas busca en el texto disponible de hasta 200 páginas y aplica OCR local a un máximo de ocho páginas con poco texto. La búsqueda de la cronología consulta el texto que se registra en las actuaciones.
+
+Si actualizas una base existente, aplica las migraciones desde PowerShell y luego reconstruye la aplicación:
+
+```powershell
+Get-Content -Raw sistema/stages.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente
+Get-Content -Raw sistema/hearing.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente
+Get-Content -Raw sistema/activity_detection.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente
+Get-Content -Raw sistema/drive_links.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U expediente_admin -d expediente -c 'GRANT DELETE ON cases TO expediente;'
+docker compose up -d --build web
+```
+
+## Demo estática
+
 Primera versión de una guía navegable de expediente y preparación de audiencia. Se abre en el navegador sin instalar dependencias. El HTML carga los estilos desde el archivo local `styles.css`.
 
 Es código propio en HTML, CSS y JavaScript. **No es una instalación ni una adaptación de TiddlyWiki.**

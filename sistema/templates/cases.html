@@ -1,0 +1,40 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf with context %}
+{% set title = 'Mis expedientes' %}
+{% block scripts %}<script src="{{ url_for('static', filename='case-delete.js') }}" defer></script>{% endblock %}
+{% block content %}
+<header class="system-heading system-heading--brand">
+  <div><h1>Mis expedientes</h1><p>Consulta tus casos y los expedientes que comparten contigo.</p></div>
+  <a class="button primary" href="{{ url_for('case_create') }}">Nuevo expediente</a>
+</header>
+{% if cases %}
+  <ul class="case-list">
+  {% for case in cases %}
+    <li class="case-list-row"><a class="case-list-item" href="{{ url_for('case_view', case_id=case.id) }}">
+      <span><span class="eyebrow">{{ case.reference }}</span><strong>{{ case.title }}</strong>{% if case.summary %}<span class="case-description">{{ case.summary | truncate(135) }}</span>{% endif %}</span>
+      <span class="case-link-label">Abrir <span class="case-link-arrow" aria-hidden="true">→</span></span>
+    </a>
+    {% if case.role == 'owner' %}
+      <a class="case-delete-link" href="{{ url_for('case_delete', case_id=case.id) }}" aria-label="Eliminar {{ case.title }}" title="Eliminar expediente" data-case-delete data-case-title="{{ case.title }}" data-case-reference="{{ case.reference }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5m4-5v5"/>
+        </svg>
+      </a>
+    {% endif %}
+    </li>
+  {% endfor %}
+  </ul>
+  <dialog class="case-delete-dialog" data-case-delete-dialog aria-labelledby="case-delete-title" aria-describedby="case-delete-target case-delete-warning">
+    <h2 id="case-delete-title">¿Seguro que quieres eliminar este expediente?</h2>
+    <p id="case-delete-target"><strong data-delete-title></strong> <span class="muted" data-delete-reference></span></p>
+    <p id="case-delete-warning" class="muted">También se eliminarán sus PDFs y actuaciones. Esta acción es permanente.</p>
+    <form class="system-actions case-delete-actions" method="post" data-delete-form>
+      {{ csrf() }}
+      <button class="button" type="button" data-delete-cancel autofocus>Cancelar</button>
+      <button class="button button-danger" type="submit" name="confirmation" value="delete">Eliminar expediente</button>
+    </form>
+  </dialog>
+{% else %}
+  <div class="system-panel system-empty"><h2>Aún no tienes expedientes</h2><p>Crea uno para cargar sus PDFs y registrar sus actuaciones.</p></div>
+{% endif %}
+{% endblock %}

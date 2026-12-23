@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf, field, text_field, error_message, back_link, pdf_picker, drive_scripts, drive_link_fields with context %}
+{% set title = 'Nuevo expediente' %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='pdf-picker.js') }}" defer></script>
+<script src="{{ url_for('static', filename='case-intake.js') }}" defer></script>
+{{ drive_scripts() }}
+{% endblock %}
+{% block content %}
+{{ back_link(url_for('case_list'), 'Mis expedientes') }}
+<header class="system-heading"><h1>Nuevo expediente</h1></header>
+<form class="system-panel system-form system-form-narrow" method="post" enctype="multipart/form-data" data-pdf-analysis="{{ url_for('case_pdf_analysis') }}">
+  {{ error_message(error) }}{{ csrf() }}
+  <fieldset class="intake-source">
+    <legend>PDF del expediente</legend>
+    {{ pdf_picker('document', 'intake-hint intake-status') }}
+    <p class="system-hint" id="intake-hint">Hasta 20 MiB. Puedes editar los datos sugeridos antes de guardar.</p>
+    <p class="intake-status" id="intake-status" role="status" aria-live="polite"></p>
+    <div class="intake-stage-check" data-stage-check hidden>
+      <strong>Etapas en el PDF</strong>
+      <ul>{% for key, label in stages.items() %}<li data-stage="{{ key }}"><span>{{ label }}</span><span class="tag" data-stage-status></span></li>{% endfor %}</ul>
+    </div>
+    <details class="drive-link-box"{% if request.form.get('drive_link') or request.form.get('drive_title') %} open{% endif %}>
+      <summary>Vincular enlace de Google Drive</summary>
+      <div class="drive-link-fields">
+        {{ drive_link_fields(request.form) }}
+        <p class="system-hint">Si usas solo el enlace, completa los datos del expediente manualmente.</p>
+      </div>
+    </details>
+  </fieldset>
+  {{ field('reference', 'Número de expediente', request.form.get('reference', ''), required=true, limit=80) }}
+  {{ field('title', 'Título del expediente', request.form.get('title', ''), required=true, limit=250) }}
+  {{ text_field('summary', 'Resumen del caso', request.form.get('summary', '')) }}
+  <p class="system-notice system-error" data-save-error role="alert" hidden></p>
+  <div class="system-actions"><button class="button primary" type="submit">Crear expediente</button><a class="button" href="{{ url_for('case_list') }}">Cancelar</a></div>
+</form>
+{% endblock %}

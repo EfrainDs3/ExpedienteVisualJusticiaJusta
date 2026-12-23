@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#007071">
+  <title>{{ title | default('Expediente Visual') }} · Justicia Justa</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='demo.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='system.css') }}">
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#contenido">Saltar al contenido</a>
+  <header class="system-header">
+    <div class="system-header-inner">
+      <a class="system-brand" href="{{ url_for('case_list') }}" aria-label="Justicia Justa, expedientes">
+        <span class="brand-logo"><span><img src="{{ url_for('static', filename='logo-justicia-justa.png') }}" width="1080" height="1080" alt="Justicia Justa · Abogados Penalistas"></span></span>
+      </a>
+      {% if g.user %}
+        <nav class="system-nav" aria-label="Cuenta">
+          <a href="{{ url_for('case_list') }}">Expedientes</a>
+          <span class="system-user">{{ g.user.username }}</span>
+          <form method="post" action="{{ url_for('logout') }}">
+            {% from 'fields.html' import csrf with context %}{{ csrf() }}
+            <button class="button small system-logout" type="submit">Salir</button>
+          </form>
+        </nav>
+      {% endif %}
+    </div>
+  </header>
+  <main class="system-main" id="contenido">
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="system-notice{% if category == 'error' %} system-error{% endif %}" role="{{ 'alert' if category == 'error' else 'status' }}">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

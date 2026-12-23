@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf with context %}
+{% set title = 'Eliminar expediente' %}
+{% block content %}
+<section class="system-panel system-panel-padded system-form-narrow">
+  <h1>¿Seguro que quieres eliminar este expediente?</h1>
+  <p><strong>{{ case.title }}</strong> <span class="muted">{{ case.reference }}</span></p>
+  <p class="muted">También se eliminarán sus PDFs y actuaciones. Esta acción es permanente.</p>
+  <form class="system-actions case-delete-actions" method="post">
+    {{ csrf() }}
+    <a class="button" href="{{ url_for('case_list') }}">Cancelar</a>
+    <button class="button button-danger" type="submit" name="confirmation" value="delete">Eliminar expediente</button>
+  </form>
+</section>
+{% endblock %}

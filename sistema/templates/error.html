@@ -1,0 +1,6 @@
+{% extends 'base.html' %}
+{% block content %}
+<section class="system-panel system-panel-padded system-form-narrow">
+  <h1>{{ title }}</h1><p>{{ message }}</p><a class="button" href="{{ url_for('case_list') }}">Volver a expedientes</a>
+</section>
+{% endblock %}

@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf, field, text_field, error_message, back_link with context %}
+{% set title = 'Editar bloque' if block_id else 'Nuevo bloque de audiencia' %}
+{% set values = request.form if request.method == 'POST' else block %}
+{% block content %}
+{{ back_link(url_for('case_view', case_id=case.id, _anchor='audiencia'), 'Guion de audiencia') }}
+<header class="system-heading"><h1>{{ title }}</h1></header>
+<form class="system-panel system-form system-form-narrow" method="post">
+  {{ error_message(error) }}{{ csrf() }}
+  {{ field('title', 'Título del bloque', values.get('title', ''), required=true, limit=200) }}
+  <div class="system-form-grid">
+    <label class="field"><span class="field-label">Sección del guion</span><select class="field-control" name="section" required>
+      {% for key, label in hearing_sections.items() %}<option value="{{ key }}"{% if values.get('section') == key %} selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    {{ field('position', 'Orden dentro de la sección', values.get('position', 10), type='number', required=true, minimum=1) }}
+  </div>
+  {{ text_field('cue', 'Idea para retomar el bloque', values.get('cue', ''), limit=500, rows=2) }}
+  {{ text_field('script', 'Texto para leer en audiencia', values.get('script', ''), limit=20000, rows=9, required=true) }}
+  <fieldset class="system-fieldset"><legend>PDF de referencia</legend>
+    <label class="field"><span class="field-label">Documento</span><select class="field-control" name="document_id"><option value="">Sin PDF vinculado</option>{% for doc in documents %}<option value="{{ doc.id }}"{% if values.get('document_id') | string == doc.id | string %} selected{% endif %}>{{ doc.filename }} ({{ 'Google Drive' if doc.drive_url else doc.page_count ~ ' pág.' }})</option>{% endfor %}</select></label>
+    {{ field('page_from', 'Página del PDF (opcional)', values.get('page_from'), type='number', minimum=1) }}
+  </fieldset>
+  <div class="system-actions"><button class="button primary" type="submit">Guardar bloque</button><a class="button" href="{{ url_for('case_view', case_id=case.id, _anchor='audiencia') }}">Cancelar</a></div>
+</form>
+{% endblock %}

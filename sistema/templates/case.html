@@ -1,0 +1,170 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf, back_link, pdf_picker, drive_scripts, drive_link_fields with context %}
+{% set title = case.title %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='pdf-picker.js') }}" defer></script>
+<script src="{{ url_for('static', filename='case-index.js') }}" defer></script>
+{{ drive_scripts() }}
+{% endblock %}
+{% block content %}
+{{ back_link(url_for('case_list'), 'Mis expedientes') }}
+<div class="case-workspace">
+  <aside class="case-index" aria-label="Índice del expediente">
+    <div class="case-index-context"><span>{{ case.reference }}</span><strong>{{ case.title }}</strong></div>
+    <nav aria-label="Secciones del expediente" data-case-index>
+      <a href="#ficha">Ficha del expediente</a>
+      <a href="#etapas">Etapas del proceso</a>
+      <a href="#cronologia">Cronología</a>
+      <a href="#documentos">Documentos PDF <span>{{ documents | length }}</span></a>
+      <a href="#audiencia">Guion de audiencia</a>
+      {% for key, label in hearing_sections.items() %}
+        {% if hearing[key] %}<a href="#audiencia-{{ key }}" class="case-index-subnav">{{ label }}</a>{% endif %}
+      {% endfor %}
+    </nav>
+  </aside>
+  <div class="case-sections">
+<section id="ficha" class="system-panel case-sheet" aria-labelledby="case-title">
+  <header class="case-sheet-heading">
+    <div><div class="eyebrow">{{ case.reference }}</div><h1 id="case-title">{{ case.title }}</h1></div>
+    <div class="system-actions">
+      <a class="button small" href="{{ url_for('case_sheet', case_id=case.id) }}">Editar ficha</a>
+      {% if case.role == 'owner' %}<a class="button small" href="{{ url_for('case_members', case_id=case.id) }}">Acceso</a>{% endif %}
+    </div>
+  </header>
+  <dl class="case-facts">
+    <div><dt>Número de expediente</dt><dd>{{ case.reference }}</dd></div>
+    <div><dt>Tribunal o juzgado</dt><dd>{{ case.court or 'Sin registrar' }}</dd></div>
+    <div><dt>Juez o colegiado</dt><dd>{{ case.judge or 'Sin registrar' }}</dd></div>
+    <div><dt>Formalización</dt><dd>{{ case.formalization_date.strftime('%d/%m/%Y') if case.formalization_date else 'Sin registrar' }}</dd></div>
+    <div><dt>Audiencia</dt><dd>{{ case.hearing_at.strftime('%d/%m/%Y · %H:%M') if case.hearing_at else 'Sin fecha registrada' }}</dd></div>
+    <div><dt>Lugar o modalidad</dt><dd>{{ case.hearing_location or 'Sin registrar' }}</dd></div>
+  </dl>
+  {% if case.summary %}<div class="case-sheet-summary"><h2>Resumen</h2><p class="preserve-lines">{{ case.summary }}</p></div>{% endif %}
+</section>
+{% if case.hearing_scope %}
+  <section class="hearing-scope" aria-labelledby="scope-title">
+    <h2 id="scope-title">Alcance de la audiencia</h2><p class="preserve-lines">{{ case.hearing_scope }}</p>
+  </section>
+{% endif %}
+<section class="stage-overview" id="etapas" aria-labelledby="stages-title">
+  <div class="stage-overview-heading">
+    <div><h2 id="stages-title">Etapas del expediente</h2>
+      <p>{{ detected_stages }} de {{ stages | length }} etapas con referencias en los PDF.{% if case.stages_confirmed_at %} Recorrido confirmado por el titular el {{ case.stages_confirmed_at.strftime('%d/%m/%Y') }}.{% endif %}</p>
+      {% if documents | selectattr('coverage') | selectattr('coverage.warning') | list %}
+        <p>Hay análisis parciales. <a href="#documentos">Ver detalles por PDF</a></p>
+      {% endif %}
+    </div>
+    {% if case.role == 'owner' %}
+      <form method="post" action="{{ url_for('confirm_stages', case_id=case.id) }}">
+        {{ csrf() }}
+        {% if case.stages_confirmed_at %}<button class="button small" name="confirmation" value="clear" type="submit">Retirar confirmación</button>
+        {% else %}<button class="button small" name="confirmation" value="confirm" type="submit">Confirmar las cuatro etapas</button>{% endif %}
+      </form>
+    {% endif %}
+  </div>
+<nav class="system-stages" aria-label="Filtrar por etapa procesal">
+  {% for key, label in stages.items() %}
+    <a class="system-stage{% if key == active_stage %} selected{% endif %}" href="{{ url_for('case_view', case_id=case.id, etapa=key, buscar=term, _anchor='cronologia') }}"{% if key == active_stage %} aria-current="true"{% endif %}>
+      <strong>{{ label }}</strong>
+      <span class="tag{% if case.stages_confirmed_at or stage_sources[key] %} green{% endif %}">{{ 'Confirmada' if case.stages_confirmed_at else 'Referencia en PDF' if stage_sources[key] else 'Por verificar' }}</span>
+      <span>{{ counts.get(key, 0) }} {{ 'registrada' if counts.get(key) == 1 else 'registradas' }}{% if drafts.get(key) %} · {{ drafts[key] }} por revisar{% endif %}</span>
+    </a>
+  {% endfor %}
+</nav>
+{% if detected_stages %}
+  <details class="stage-sources">
+    <summary>Ver páginas de referencia</summary>
+    <ul>
+    {% for key, label in stages.items() %}
+      {% for document, finding in stage_sources[key] %}
+      <li><strong>{{ label }}</strong> · {{ finding.label }}. <a href="{{ url_for('document_view', case_id=case.id, document_id=document.id) }}#page={{ finding.page }}" target="_blank" rel="noopener">{{ document.filename }}, pág. {{ finding.page }} <span aria-hidden="true">↗</span></a></li>
+      {% endfor %}
+    {% endfor %}
+    </ul>
+  </details>
+{% endif %}
+</section>
+  <section class="system-panel timeline-panel" id="cronologia" aria-labelledby="timeline-title">
+    <div class="system-panel-heading"><h2 id="timeline-title">Cronología</h2><a class="button primary small" href="{{ url_for('activity_form', case_id=case.id) }}">Registrar actuación</a></div>
+    <form class="timeline-filter" action="{{ url_for('case_view', case_id=case.id, _anchor='cronologia') }}" method="get">
+      {% if active_stage %}<input type="hidden" name="etapa" value="{{ active_stage }}">{% endif %}
+      <label class="screen-reader-only" for="timeline-search">Buscar actuaciones</label>
+      <input class="field-control" id="timeline-search" type="search" name="buscar" value="{{ term }}" placeholder="Buscar actuaciones" maxlength="200">
+      <button class="button" type="submit">Buscar</button>
+      {% if active_stage %}<a class="button" href="{{ url_for('case_view', case_id=case.id, buscar=term, _anchor='cronologia') }}">Todas las etapas</a>{% endif %}
+    </form>
+    {% if activities %}
+    <ol class="system-timeline">
+      {% for activity in activities %}
+      <li>
+        <time datetime="{{ activity.event_date.isoformat() }}">{{ activity.event_date.strftime('%d/%m/%Y') }}</time>
+        <div>
+          <span class="tag green">{{ stages[activity.stage] }}</span>
+          {% if activity.pdf_state == 'draft' %}<span class="tag amber">Por revisar</span>{% endif %}
+          <h3><a href="{{ url_for('activity_view', case_id=case.id, activity_id=activity.id) }}">{{ activity.title }}</a></h3>
+          <p>{{ activity.kind }}{% if activity.filename %} · {{ 'Pág. ' ~ activity.page_from if activity.page_from else 'PDF vinculado' }}{% endif %}</p>
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}<p class="system-empty">{{ 'No hay actuaciones para esta búsqueda.' if term or active_stage else 'Todavía no hay actuaciones registradas.' }}</p>{% endif %}
+  </section>
+  <section class="system-panel documents-panel" id="documentos" aria-labelledby="documents-title">
+    <div class="system-panel-heading"><h2 id="documents-title">Documentos PDF</h2><span class="tag">{{ documents | length }}</span></div>
+    <form class="system-form document-upload" method="post" enctype="multipart/form-data" action="{{ url_for('upload_documents', case_id=case.id) }}">
+      {{ csrf() }}
+      {{ pdf_picker('documents', 'upload-limits', multiple=true, required=true) }}
+      <p class="system-hint" id="upload-limits">Hasta cuatro PDFs por carga, 20 MiB por archivo y 64 MiB en total.</p>
+      <button class="button primary" type="submit">Cargar PDFs</button>
+    </form>
+    <details class="drive-link-box case-drive-link">
+      <summary>Vincular enlace de Google Drive</summary>
+      <form class="system-form drive-link-fields" method="post" action="{{ url_for('link_drive_document', case_id=case.id) }}">
+        {{ csrf() }}{{ drive_link_fields(required=true) }}
+        <div><button class="button primary small" type="submit">Guardar enlace</button></div>
+      </form>
+    </details>
+    {% if documents %}<ul class="system-documents">
+      {% for document in documents %}
+      <li><div><strong>{{ document.filename }}</strong>
+        {% if document.drive_url %}
+          <p>Enlace de Google Drive</p>
+        {% elif document.coverage %}
+          <p>{{ document.page_count }} {{ 'página' if document.page_count == 1 else 'páginas' }}
+            {% if document.coverage.warning %} · <strong>Análisis parcial</strong> · {{ document.coverage.warning }}
+            {% else %} · Se leyó texto de todas las páginas.{% endif %}
+          </p>
+          {% if not document.coverage.reference %}<p>Verifica el expediente. No se pudo identificar su número en este PDF.</p>{% endif %}
+        {% else %}
+          <p>{{ document.page_count }} pág. · Usa «Analizar PDF» para comprobar la cobertura de lectura.</p>
+        {% endif %}
+      </div>
+        <div class="system-actions"><a class="button small" href="{{ url_for('document_view', case_id=case.id, document_id=document.id) }}" target="_blank" rel="noopener">{{ 'Abrir en Drive' if document.drive_url else 'Abrir PDF' }} <span aria-hidden="true">↗</span></a>
+        {% if not document.drive_url %}<form method="post" action="{{ url_for('analyze_document_stages', case_id=case.id, document_id=document.id) }}">{{ csrf() }}<button class="button small" type="submit">Analizar PDF</button></form>{% endif %}</div>
+      </li>
+      {% endfor %}
+    </ul>{% endif %}
+  </section>
+  <section class="hearing-guide" id="audiencia" aria-labelledby="guide-title">
+    <header class="hearing-section-heading"><h2 id="guide-title">Guion de audiencia</h2><a class="button primary small" href="{{ url_for('hearing_form', case_id=case.id) }}">Añadir bloque</a></header>
+    {% if hearing.values() | select | list %}
+      {% for key, label in hearing_sections.items() if hearing[key] %}
+      <section class="hearing-section" id="audiencia-{{ key }}" aria-labelledby="hearing-title-{{ key }}">
+        <header class="hearing-section-heading"><h3 id="hearing-title-{{ key }}">{{ label }}</h3><a href="{{ url_for('hearing_form', case_id=case.id, seccion=key) }}">Añadir bloque</a></header>
+        {% for block in hearing[key] %}
+          <article class="system-panel hearing-script-card" id="bloque-{{ block.id }}">
+            <header class="hearing-script-heading"><h4>{{ block.title }}</h4><div class="system-actions"><a class="button small" href="{{ url_for('hearing_form', case_id=case.id, block_id=block.id) }}">Editar</a><a class="button primary small" href="{{ url_for('hearing_read', case_id=case.id, block_id=block.id) }}">Leer</a></div></header>
+            {% if block.cue %}<p class="hearing-cue">{{ block.cue }}</p>{% endif %}
+            <p class="hearing-text preserve-lines">{{ block.script }}</p>
+            {% if block.document_id %}<a href="{{ url_for('document_view', case_id=case.id, document_id=block.document_id) }}{% if block.page_from and not block.drive_url %}#page={{ block.page_from }}{% endif %}" target="_blank" rel="noopener">{{ block.filename }}{% if block.page_from %}, pág. {{ block.page_from }}{% endif %} <span aria-hidden="true">↗</span></a>{% endif %}
+          </article>
+        {% endfor %}
+      </section>
+      {% endfor %}
+    {% else %}
+      <p class="system-panel system-empty">Aún no hay bloques en el guion. Añade el texto de apertura, prueba documental o cierre.</p>
+    {% endif %}
+  </section>
+  </div>
+</div>
+{% endblock %}

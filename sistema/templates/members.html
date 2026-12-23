@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf, field, error_message, back_link with context %}
+{% set title = 'Acceso al expediente' %}
+{% block content %}
+{{ back_link(url_for('case_view', case_id=case.id), case.title) }}
+<header class="system-heading"><div><h1>Acceso al expediente</h1><p>Otorga acceso a una cuenta existente del estudio.</p></div></header>
+<section class="system-panel system-panel-padded system-form-narrow">
+  {{ error_message(error) }}
+  <form class="system-form" method="post">
+    {{ csrf() }}<input type="hidden" name="action" value="invite">
+    {{ field('username', 'Usuario', required=true, limit=50) }}
+    <div><button class="button primary" type="submit">Conceder acceso</button></div>
+  </form>
+  <ul class="system-members">
+    {% for member in members %}
+    <li><span>{{ member.username }} <span class="tag">{{ 'Titular' if member.role == 'owner' else 'Editor' }}</span></span>
+    {% if member.role == 'editor' %}
+      <form method="post">{{ csrf() }}<input type="hidden" name="username" value="{{ member.username }}"><input type="hidden" name="action" value="revoke"><button class="button small" type="submit">Retirar acceso</button></form>
+    {% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

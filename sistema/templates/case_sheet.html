@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf, field, text_field, error_message, back_link with context %}
+{% set title = 'Editar ficha' %}
+{% set values = request.form if request.method == 'POST' else case %}
+{% block content %}
+{{ back_link(url_for('case_view', case_id=case.id, _anchor='ficha'), case.title) }}
+<header class="system-heading"><h1>Editar ficha del expediente</h1></header>
+<form class="system-panel system-form system-form-narrow" method="post">
+  {{ error_message(error) }}{{ csrf() }}
+  {{ field('reference', 'Número de expediente', values.get('reference'), required=true, limit=80) }}
+  {{ field('title', 'Título del expediente', values.get('title'), required=true, limit=250) }}
+  <div class="system-form-grid">
+    {{ field('court', 'Tribunal o juzgado', values.get('court'), limit=200) }}
+    {{ field('judge', 'Juez o colegiado', values.get('judge'), limit=150) }}
+    {{ field('formalization_date', 'Fecha de formalización', values.get('formalization_date'), type='date') }}
+    {% set hearing_at = values.get('hearing_at') if request.method == 'POST' else case.hearing_at.isoformat(timespec='minutes') if case.hearing_at else '' %}
+    {{ field('hearing_at', 'Fecha y hora local de la audiencia', hearing_at, type='datetime-local') }}
+  </div>
+  {{ field('hearing_location', 'Lugar o modalidad', values.get('hearing_location'), limit=200) }}
+  {{ text_field('summary', 'Resumen del expediente', values.get('summary')) }}
+  {{ text_field('hearing_scope', 'Alcance de la audiencia', values.get('hearing_scope')) }}
+  <div class="system-actions"><button class="button primary" type="submit">Guardar ficha</button><a class="button" href="{{ url_for('case_view', case_id=case.id, _anchor='ficha') }}">Cancelar</a></div>
+</form>
+{% endblock %}

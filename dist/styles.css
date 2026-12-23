@@ -1,20 +1,21 @@
 :root {
   color-scheme: light;
-  --bg: #f3f6f6;
+  --bg: #f4f6f6;
   --paper: #fff;
-  --ink: #1b2c2e;
-  --muted: #536669;
-  --line: #dae4e5;
-  --line-strong: #abc4c6;
-  --neutral-pale: #edf2f3;
-  --brand-teal: #00b0b0;
-  --teal: #007070;
-  --teal-hover: #005a5c;
-  --teal-ink: #12494c;
-  --teal-pale: #e5f5f5;
-  --teal-wash: #f5fbfb;
-  --teal-selected: #c5eaea;
-  --teal-border: #548e91;
+  --ink: #262929;
+  --muted: #585e5e;
+  --line: #d9e1e1;
+  --line-strong: #a4baba;
+  --neutral-pale: #eef0f0;
+  --brand-teal: #00b4b1;
+  --brand-gray: #737373;
+  --teal: #007071;
+  --teal-hover: #005a5b;
+  --teal-ink: #004748;
+  --teal-pale: #e2f6f5;
+  --teal-wash: #f1fbfa;
+  --teal-selected: #c4ecea;
+  --teal-border: #52898a;
   --rail: #15292c;
   --rail-hover: #223c40;
   --rail-border: #4a696d;
@@ -183,7 +184,7 @@ li + li { margin-top: .45rem; }
 .timeline.compact .timeline-line::after { margin-top: 7px; width: 7px; height: 7px; }
 .timeline.compact .timeline-body { padding-bottom: 23px; }
 .search-bar { display: flex; align-items: center; gap: 11px; background: #fff; border: 1px solid var(--line-strong); border-radius: 10px; padding: 9px 14px; }
-.search-bar:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px #0070701f; }
+.search-bar:focus-within { border-color: var(--teal); box-shadow: 0 0 0 3px var(--teal-pale); }
 .search-bar > svg { color: var(--muted); }
 .search-input { width: 100%; min-width: 0; padding: 7px 0; border: 0; background: none; outline: 0; color: var(--ink); }
 .search-input::placeholder { color: var(--muted); }

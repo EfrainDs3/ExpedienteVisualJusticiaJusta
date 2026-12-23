@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!sistema/
+!sistema/**
+sistema/**/__pycache__/
+!dist/
+!dist/styles.css
+!src/
+!src/logo-justicia-justa.png

@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import back_link %}
+{% set title = block.title %}
+{% block scripts %}<script src="{{ url_for('static', filename='hearing-reader.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="hearing-reader">
+  {{ back_link(url_for('case_view', case_id=case.id, _anchor='bloque-' ~ block.id), 'Guion de audiencia') }}
+  <header class="system-heading hearing-reader-heading">
+    <div><div class="eyebrow">{{ case.reference }} · {{ hearing_sections[block.section] }}</div><h1>{{ block.title }}</h1></div>
+    <div class="system-actions" data-reading-tools hidden>
+      <button class="button small" type="button" data-font-step="-1" aria-label="Reducir tamaño del texto">A−</button>
+      <button class="button small" type="button" data-font-step="1" aria-label="Aumentar tamaño del texto">A+</button>
+      <button class="button small" type="button" data-print>Imprimir</button>
+    </div>
+  </header>
+  <article class="system-panel hearing-script-card hearing-reading-card" data-reading-size="0">
+    {% if block.cue %}<p class="hearing-cue">{{ block.cue }}</p>{% endif %}
+    <p class="hearing-text preserve-lines">{{ block.script }}</p>
+    {% if block.document_id %}<a href="{{ url_for('document_view', case_id=case.id, document_id=block.document_id) }}{% if block.page_from and not block.drive_url %}#page={{ block.page_from }}{% endif %}" target="_blank" rel="noopener">{{ block.filename }}{% if block.page_from %}, pág. {{ block.page_from }}{% endif %} <span aria-hidden="true">↗</span></a>{% endif %}
+  </article>
+</div>
+{% endblock %}

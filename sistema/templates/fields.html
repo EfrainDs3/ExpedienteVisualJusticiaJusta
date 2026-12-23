@@ -1,0 +1,53 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro field(name, label, value='', type='text', required=false, limit=none, minimum=none, autocomplete=none) %}
+  <label class="field">
+    <span class="field-label">{{ label }}</span>
+    <input class="field-control" name="{{ name }}" type="{{ type }}" value="{{ value if value is not none else '' }}"{% if required %} required{% endif %}{% if limit %} maxlength="{{ limit }}"{% endif %}{% if minimum %} min="{{ minimum }}"{% endif %}{% if autocomplete %} autocomplete="{{ autocomplete }}"{% endif %}>
+  </label>
+{% endmacro %}
+
+{% macro text_field(name, label, value='', limit=10000, rows=4, required=false) %}
+  <label class="field">
+    <span class="field-label">{{ label }}</span>
+    <textarea class="field-control" name="{{ name }}" maxlength="{{ limit }}" rows="{{ rows }}"{% if required %} required{% endif %}>{{ value }}</textarea>
+  </label>
+{% endmacro %}
+
+{% macro error_message(error) %}{% if error %}<p class="system-notice system-error" role="alert">{{ error }}</p>{% endif %}{% endmacro %}
+
+{% macro back_link(href, label) %}
+  <a class="back-link" href="{{ href }}"><span class="back-link-arrow" aria-hidden="true">←</span><span>{{ label }}</span></a>
+{% endmacro %}
+
+{% macro pdf_picker(name, description, multiple=false, required=false) %}
+  {% set label = 'Seleccionar PDFs' if multiple else 'Seleccionar PDF' %}
+  <div class="pdf-sources">
+  <label class="pdf-picker" data-pdf-picker>
+    <span class="screen-reader-only">{{ label }}</span>
+    <input class="screen-reader-only" name="{{ name }}" type="file" accept="application/pdf,.pdf" aria-describedby="{{ description }}"{% if multiple %} multiple{% endif %}{% if required %} required{% endif %}>
+    <span class="pdf-picker-arrow" aria-hidden="true">↑</span>
+    <span class="pdf-picker-name" data-pdf-name aria-hidden="true">{{ label }}</span>
+  </label>
+  {% if drive %}
+    <div class="pdf-cloud" data-drive-picker data-client-id="{{ drive.client_id }}" data-api-key="{{ drive.api_key }}" data-project-number="{{ drive.project_number }}">
+      <button class="button small" type="button" disabled>Desde Google Drive</button>
+      <p class="system-hint drive-status" role="status" aria-live="polite">Cargando selector de Google Drive…</p>
+    </div>
+  {% endif %}
+  </div>
+{% endmacro %}
+
+{% macro drive_link_fields(values=none, required=false) %}
+  {{ field('drive_link', 'Enlace del PDF en Google Drive', values.get('drive_link', '') if values else '', type='url', required=required, limit=2000) }}
+  {{ field('drive_title', 'Nombre del PDF (opcional)', values.get('drive_title', '') if values else '', limit=255) }}
+  <p class="system-hint">En Drive, usa Compartir → Copiar enlace. El acceso al PDF lo controla Google Drive.</p>
+{% endmacro %}
+
+{% macro drive_scripts() %}
+  {% if drive %}
+    <script src="https://apis.google.com/js/api.js" defer></script>
+    <script src="https://accounts.google.com/gsi/client" defer></script>
+    <script src="{{ url_for('static', filename='drive-picker.js') }}" defer></script>
+  {% endif %}
+{% endmacro %}

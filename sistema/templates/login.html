@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% from 'fields.html' import csrf, field, error_message with context %}
+{% set title = 'Ingresar' %}
+{% block content %}
+<section class="login-layout">
+  <div class="login-intro">
+    <h1>Expediente Visual</h1>
+    <p>Organiza tus casos, consulta sus actuaciones y abre los documentos del expediente.</p>
+  </div>
+  <form class="system-panel system-form login-form" method="post">
+    <h2>Iniciar sesión</h2>
+    {{ error_message(error) }}
+    {{ csrf() }}
+    {{ field('username', 'Usuario', request.form.get('username', ''), required=true, limit=50, autocomplete='username') }}
+    {{ field('password', 'Contraseña', type='password', required=true, limit=256, autocomplete='current-password') }}
+    <button class="button primary" type="submit">Ingresar</button>
+  </form>
+</section>
+{% endblock %}

@@ -1,0 +1,43 @@
+services:
+  db:
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_DB: expediente
+      POSTGRES_USER: expediente_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Configura POSTGRES_PASSWORD en .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Configura APP_DB_PASSWORD en .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sistema/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sistema/stages.sql:/docker-entrypoint-initdb.d/02-stages.sql:ro
+      - ./sistema/hearing.sql:/docker-entrypoint-initdb.d/03-hearing.sql:ro
+      - ./sistema/activity_detection.sql:/docker-entrypoint-initdb.d/04-activity-detection.sql:ro
+      - ./sistema/drive_links.sql:/docker-entrypoint-initdb.d/05-drive-links.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U expediente_admin -d expediente"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    build: .
+    environment:
+      PGHOST: db
+      PGDATABASE: expediente
+      PGUSER: expediente
+      PGPASSWORD: ${APP_DB_PASSWORD:?Configura APP_DB_PASSWORD en .env}
+      APP_SECRET: ${APP_SECRET:?Configura APP_SECRET en .env}
+      APP_COOKIE_SECURE: ${APP_COOKIE_SECURE:-0}
+      GOOGLE_DRIVE_CLIENT_ID: ${GOOGLE_DRIVE_CLIENT_ID:-}
+      GOOGLE_DRIVE_API_KEY: ${GOOGLE_DRIVE_API_KEY:-}
+      GOOGLE_DRIVE_PROJECT_NUMBER: ${GOOGLE_DRIVE_PROJECT_NUMBER:-}
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
