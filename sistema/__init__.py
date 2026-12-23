@@ -106,12 +106,14 @@ def save_pdf_drafts(connection, case_id, document_id, file, drafts, user_id):
     # on its source page when the same PDF yields more than one record.
     keys = []
     candidates = {}
+    by_source = {}
     for draft in drafts:
         base = f'{digest}:{draft["code"]}:{draft["date"]}'
         suffix = sha256(draft['identity'].encode()).hexdigest()[:24]
         key = f'{base}:{suffix}'
         keys.append(key)
         candidates.setdefault(base, {}).setdefault(draft['page'], key)
+        by_source.setdefault((draft['code'], suffix), []).append((key, draft))
     previous = connection.execute('''
         SELECT pdf_key, page_from FROM activities WHERE case_id=%s AND pdf_key = ANY(%s)
     ''', (case_id, list(candidates))).fetchall()
@@ -121,24 +123,58 @@ def save_pdf_drafts(connection, case_id, document_id, file, drafts, user_id):
         new_key = pages.get(row['page_from'], next(iter(pages.values())))
         connection.execute('UPDATE activities SET pdf_key=%s WHERE case_id=%s AND pdf_key=%s',
                            (new_key, case_id, old_key))
+    # Reconcile a corrected date by the same numbered act or PDF position.
+    # Only refresh untouched machine drafts. Keep prior reviews and edits.
+    previous = connection.execute('''
+        SELECT id, pdf_key, page_from, title, summary, excerpt, event_date, stage, pdf_state
+        FROM activities WHERE case_id=%s AND pdf_key LIKE %s FOR UPDATE
+    ''', (case_id, digest + ':%')).fetchall()
+    existing = {row['pdf_key'] for row in previous}
+    for row in previous:
+        parts = row['pdf_key'].split(':')
+        if len(parts) != 4:
+            continue
+        _, code, old_date, suffix = parts
+        matches = by_source.get((code, suffix), [])
+        if len(matches) != 1:
+            continue
+        key, draft = matches[0]
+        if key != row['pdf_key'] and key in existing:
+            continue
+        old_summary = f'Detectada en {name}, página {draft["page"]}. Revisa la fecha y la etapa con el original.'
+        if (row['pdf_state'] == 'draft' and row['event_date'].isoformat() == old_date
+                and row['stage'] == draft['stage'] and row['title'] == draft['title']
+                and row['page_from'] == draft['page'] and row['summary'] == old_summary and not row['excerpt']):
+            connection.execute('''
+                UPDATE activities SET pdf_key=%s, event_date=%s, excerpt=%s, summary=%s WHERE id=%s
+            ''', (key, date.fromisoformat(draft['date']), draft['excerpt'], draft_summary(name, draft), row['id']))
+        existing.add(key)
     created = 0
     for draft, key in zip(drafts, keys):
+        if key in existing:
+            continue
         date_from_pdf = date.fromisoformat(draft['date'])
         result = connection.execute('''
-            INSERT INTO activities (case_id, created_by, stage, event_date, title, kind, summary,
+            INSERT INTO activities (case_id, created_by, stage, event_date, title, kind, summary, excerpt,
                                     document_id, page_from, pdf_key, pdf_state)
-            SELECT %s, %s, %s, %s, %s, 'Referencia documental', %s, %s, %s, %s, 'draft'
+            SELECT %s, %s, %s, %s, %s, 'Referencia documental', %s, %s, %s, %s, %s, 'draft'
             WHERE NOT EXISTS (
                 SELECT 1 FROM activities WHERE case_id=%s AND document_id=%s AND page_from=%s
                   AND stage=%s AND event_date=%s AND title=%s AND pdf_key IS NULL
             )
             ON CONFLICT (case_id, pdf_key) DO NOTHING
         ''', (case_id, user_id, draft['stage'], date_from_pdf, draft['title'],
-              f'Detectada en {name}, página {draft["page"]}. Revisa la fecha y la etapa con el original.',
+              draft_summary(name, draft), draft['excerpt'],
               document_id, draft['page'], key, case_id, document_id, draft['page'], draft['stage'], date_from_pdf,
               draft['title']))
         created += result.rowcount
     return created
+
+
+def draft_summary(name, draft):
+    return (f'Detectada en {name}, página {draft["page"]}. '
+            f'Confianza de la detección por reglas: {draft["confidence"].lower()}. '
+            'Revisa la fecha y la etapa con el original.')
 
 
 def validate_pdf_for_case(connection, case_id, file, report):
@@ -463,7 +499,15 @@ def create_app():
             abort(400, 'La etapa seleccionada no existe.')
         term = request.args.get('buscar', '').strip()[:200]
         activities = db().execute('''
-            SELECT a.*, d.filename FROM activities a LEFT JOIN documents d ON d.id = a.document_id
+            WITH repeated AS (
+                SELECT stage, event_date, title
+                FROM activities
+                WHERE case_id=%(case)s AND pdf_key IS NOT NULL AND pdf_state IS DISTINCT FROM 'discarded'
+                GROUP BY stage, event_date, title HAVING count(DISTINCT document_id) > 1
+            )
+            SELECT a.*, d.filename, (a.pdf_key IS NOT NULL AND r.title IS NOT NULL) AS possible_duplicate
+            FROM activities a LEFT JOIN documents d ON d.id = a.document_id
+            LEFT JOIN repeated r ON r.stage=a.stage AND r.event_date=a.event_date AND r.title=a.title
             WHERE a.case_id = %(case)s AND a.pdf_state IS DISTINCT FROM 'discarded' AND (%(stage)s = '' OR a.stage = %(stage)s)
               AND (%(term)s = '' OR strpos(lower(concat_ws(' ', a.title, a.kind, a.entity, a.folio, a.summary, a.excerpt)), lower(%(term)s)) > 0)
             ORDER BY a.event_date, a.id

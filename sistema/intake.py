@@ -7,7 +7,7 @@ import subprocess
 from tempfile import TemporaryDirectory
 from time import monotonic
 
-from .activity_detection import find_activities
+from .activity_detection import find_activities, negated, normalized_text, VERDICT_HEADING
 from .sheet_detection import detect_sheet
 
 
@@ -19,14 +19,11 @@ SHORT_REFERENCE = re.compile(r'(?<!\d)(\d{4,5})\s*-\s*(\d{4})\s*-\s*(\d{1,3})(?!
 COURT = re.compile(r'^(?:\d+[°ºª.]?\s+)?JUZ(?:GADO|\.)\s+[A-ZÁÉÍÓÚÑ].+', re.I)
 OFFENSE = re.compile(r'(?:^|[ \t]{2,})DELITOS?\s*:\s*(\S.*?)(?=[ \t]{2,}|$)', re.I)
 CHARGE = re.compile(r'^REQUERIMIENTO DE ACUSACI[ÓO]N(?: FISCAL)?\s*[.:]?$', re.I)
-VERDICT = re.compile(r'^SENTENCIA(?:\s+(?:ABSOLUTORIA|CONDENATORIA|DE PRIMERA INSTANCIA))?\s*[.:]?$', re.I)
 RESOLUTION = re.compile(r'^RESOLUCI[ÓO]N\s*(?:N[ÚU]MERO|NR[Oº°]\.?|N[.°º]+)?\s*[:.]?\s*([A-ZÁÉÍÓÚÑ\d]+(?: [A-ZÁÉÍÓÚÑ\d]+){0,6})\s*[.:]?$', re.I)
 ASCII_DASHES = str.maketrans({c: '-' for c in ('–', '—', '−', '‐', '‑')})
-TEXT_PAGE_LIMIT = 200
-OCR_PAGE_LIMIT = 8
-TEXT_LIMIT = 1_500_000
-OCR_TEXT_LIMIT = 12_000
-DRAFT_LIMIT = 40
+TEXT_BATCH_SIZE = 200
+TEXT_LIMIT = 12_000_000
+OCR_TEXT_LIMIT = 48_000
 STAGE_RULES = {
     'preliminar': (
         ('Diligencias preliminares', r'\bdiligencias? preliminares?\b'),
@@ -45,7 +42,7 @@ STAGE_RULES = {
     'juicio': (
         ('Acta de juicio oral', r'\bacta (?:de |del )?(?:audiencia (?:de |del )?)?juicio oral\b'),
         ('Celebración del juicio', r'\b(?:se (?:instal[óo]|realiz[óo]|llev[óo] a cabo)|celebrad[ao])\s+(?:(?:el|la)\s+)?(?:audiencia (?:de |del )?)?juicio oral\b'),
-        ('Sentencia', r'(?m)^\s*sentencia(?:\s+(?:absolutoria|condenatoria|de primera instancia))?[. :]*$|\bv[ií]stos y o[ií]dos\b.{0,650}\bjuicio\b'),
+        ('Sentencia', VERDICT_HEADING.pattern),
     ),
 }
 
@@ -77,20 +74,27 @@ def pdf_text(content, page_count):
         source.write_bytes(content)
         pages = []
         incomplete = set()
-        page_limit = min(TEXT_PAGE_LIMIT, page_count)
-        if run_local('pdftotext', '-f', '1', '-l', str(page_limit), '-layout',
-                     str(source), str(extracted), timeout=12) and extracted.is_file():
-            with extracted.open(encoding='utf8', errors='replace') as text:
-                raw = text.read(TEXT_LIMIT + 1)
-                pages = raw[:TEXT_LIMIT].split('\f')[:page_limit]
-                if len(raw) > TEXT_LIMIT:
+        remaining_text = TEXT_LIMIT
+        deadline = monotonic() + 45
+        for first in range(1, page_count+1, TEXT_BATCH_SIZE):
+            remaining = deadline - monotonic()
+            if remaining <= 0 or remaining_text <= 0:
+                break
+            last = min(first + TEXT_BATCH_SIZE - 1, page_count)
+            if run_local('pdftotext', '-f', str(first), '-l', str(last), '-layout',
+                         str(source), str(extracted), timeout=min(12, remaining)) and extracted.is_file():
+                with extracted.open(encoding='utf8', errors='replace') as text:
+                    raw = text.read(remaining_text + 1)
+                pages.extend(raw[:remaining_text].split('\f')[:last-first+1])
+                if len(raw) > remaining_text:
                     incomplete.add(len(pages))
-        pages.extend([''] * max(0, page_limit - len(pages)))
+                remaining_text -= len(raw)
+            pages.extend([''] * (last-len(pages)))
         scanned = False
         needs_ocr = [index for index, text in enumerate(pages) if sum(character.isalnum() for character in text) < 80]
         incomplete.update(index + 1 for index in needs_ocr)
-        deadline = monotonic() + 20
-        for index in needs_ocr[:OCR_PAGE_LIMIT]:
+        deadline = monotonic() + 90
+        for index in needs_ocr:
             remaining = deadline - monotonic()
             if remaining <= 0:
                 break
@@ -113,8 +117,8 @@ def pdf_text(content, page_count):
         warnings = []
         if incomplete:
             warnings.append(f'Lectura incompleta o sin texto en las páginas {page_ranges(sorted(incomplete))}.')
-        if page_count > page_limit:
-            warnings.append(f'Se revisaron solo las primeras {page_limit} de {page_count} páginas.')
+        if page_count > len(pages):
+            warnings.append(f'Se revisaron solo las primeras {len(pages)} de {page_count} páginas.')
         return pages, scanned, ' '.join(warnings)
 
 
@@ -174,8 +178,7 @@ def suggest_case(name, content, page_count):
             if 2 <= len(offense) <= 140 and offense.casefold() not in {item.casefold() for item in offenses}:
                 offenses.append(_display(offense))
     resolution = next((match[1].lower() for line in lines if (match := RESOLUTION.fullmatch(line))), '')
-    combined = ' '.join(lines)
-    if any(VERDICT.fullmatch(line) for line in lines) or (resolution and re.search(r'\bVISTOS Y O[IÍ]DOS\b.{0,450}\bjuicio\b', combined, re.I)):
+    if any(VERDICT_HEADING.fullmatch(normalized_text(line)) for line in lines):
         kind = 'Sentencia'
     elif any(CHARGE.fullmatch(line) for line in lines):
         kind = 'Requerimiento de acusación fiscal'
@@ -209,12 +212,13 @@ def suggest_case(name, content, page_count):
 def stage_references(pages):
     evidence = {}
     # Retain line breaks for headings, and fold them for phrases split by the PDF layout.
-    normalized = [('\n'.join(' '.join(line.split()) for line in page.splitlines()), ' '.join(page.split())) for page in pages]
+    normalized = ['\n'.join(' '.join(line.split()) for line in normalized_text(page).splitlines()) for page in pages]
     for stage, rules in STAGE_RULES.items():
         for label, pattern in rules:
-            expression = re.compile(pattern, re.IGNORECASE)
-            page = next((index for index, (lines, text) in enumerate(normalized, 1)
-                         if expression.search(lines) or expression.search(text)), None)
+            expression = re.compile(pattern, re.MULTILINE)
+            page = next((index for index, lines in enumerate(normalized, 1)
+                         if any(not negated(text, match.start()) for text in (lines, ' '.join(lines.split()))
+                                for match in expression.finditer(text))), None)
             if page is not None:
                 evidence[stage] = {'page': page, 'label': label}
                 break
@@ -242,10 +246,10 @@ class PdfAnalysis:
 
 def analyze_pages(pages, warning):
     drafts = find_activities(pages)
-    if len(drafts) > DRAFT_LIMIT:
-        warning = f'{warning} Se incluyen las primeras {DRAFT_LIMIT} de {len(drafts)} actuaciones detectadas.'.strip()
-    return PdfAnalysis(primary_reference(pages), stage_references(pages), drafts[:DRAFT_LIMIT],
-                       detect_sheet(pages, drafts), warning)
+    stages = stage_references(pages)
+    for draft in drafts:
+        stages.setdefault(draft['stage'], {'page': draft['page'], 'label': draft['title']})
+    return PdfAnalysis(primary_reference(pages), stages, drafts, detect_sheet(pages, drafts), warning)
 
 
 def analyze_pdf(content, page_count):

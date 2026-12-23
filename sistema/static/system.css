@@ -376,6 +376,8 @@
 .system-timeline li::before { width: 11px; height: 11px; left: -6px; box-shadow: 0 0 0 4px var(--teal-pale); }
 .system-timeline h3 a { text-decoration: none; color: var(--ink); }
 .system-timeline h3 a:hover { text-decoration: underline; color: var(--teal); }
+.system-timeline p { overflow-wrap: anywhere; }
+.system-timeline .tag { white-space: normal; overflow-wrap: anywhere; }
 .hearing-reader .hearing-text { color: #193237; line-height: 1.85; }
 
 @media (max-width: 850px) {

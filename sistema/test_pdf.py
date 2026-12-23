@@ -52,18 +52,45 @@ class DetectionTests(TestCase):
                      'Denuncia verbal Nro. 2 del 31/12/2018.']
         self.assertEqual(len(find_activities(citations)), 1)
 
-    def test_ocr_limit_and_text_limit_are_visible(self):
+    def test_dates_belong_to_their_own_act(self):
+        pages = ['Denuncia verbal por hechos del 01/02/2022 presentada el 15/02/2022.',
+                 'Disposición fiscal de fecha 03/01/2022: formalización de la investigación preparatoria. '
+                 'Con fecha 08/08/2022 se dispuso la conclusión de la investigación preparatoria.']
+        self.assertEqual([(a['code'], a['date']) for a in find_activities(pages)], [
+            ('formalizacion', '2022-01-03'), ('denuncia', '2022-02-15'), ('conclusion', '2022-08-08')])
+        self.assertFalse(find_activities(['Denuncia verbal por hechos del 01/02/2022.']))
+
+    def test_negative_and_suspended_hearings(self):
+        for text in ['No se realizó juicio oral.', 'Nunca se instaló la audiencia de juicio oral.']:
+            report = intake.analyze_pages([text], '')
+            self.assertNotIn('juicio', report.stages)
+            self.assertEqual(report.drafts, [])
+        text = 'Resolución número 5 del 04/03/2026. Vistos y oídos en juicio oral. Se dispone suspender la audiencia.'
+        report = intake.analyze_pages([text], '')
+        self.assertEqual([item['code'] for item in report.drafts], ['resolucion'])
+        self.assertNotIn('Sentencia', report.stages['juicio']['label'])
+
+    def test_hearings_charge_and_verdict(self):
+        pages = ['Acta de audiencia de juicio oral de fecha 12/06/2025.',
+                 'Con fecha 30 de octubre de 2024, el Ministerio Público formuló su requerimiento de acusación fiscal.',
+                 'Acta de audiencia de control de acusación del 12/04/2025.',
+                 'Sentencia absolutoria\nResolución número 6 del 15/06/2025.']
+        self.assertEqual([draft['code'] for draft in find_activities(pages)],
+                         ['acusacion', 'control', 'juicio_oral', 'sentencia'])
+
+    def test_long_documents_and_ocr_failures(self):
         def extract(tool, *args, timeout):
             if tool == 'pdftotext':
-                Path(args[-1]).write_text('\f' * 200)
+                count = int(args[3]) - int(args[1]) + 1
+                Path(args[-1]).write_text('\f' * count)
             if tool == 'tesseract':
-                Path(args[1] + '.txt').write_text('Texto escaneado')
+                Path(args[1] + '.txt').write_text('Denuncia verbal del 01/02/2022.')
             return True
 
         with patch.object(intake, 'run_local', side_effect=extract):
             preview = intake.suggest_case('a.pdf', b'pdf', 205)
-        self.assertIn('9–200', preview['warning'])
-        self.assertIn('200 de 205', preview['warning'])
+        self.assertEqual(preview['warning'], '')
+        self.assertEqual(preview['draft_count'], 205)
         with patch.object(intake, 'run_local', return_value=False):
             self.assertIn('1–9', intake.analyze_pdf(b'pdf', 9).warning)
 
@@ -194,3 +221,27 @@ class PdfWorkflowTests(TestCase):
         records = self.db.execute('SELECT pdf_state, title FROM activities ORDER BY id').fetchall()
         self.assertEqual([row['pdf_state'] for row in records], ['discarded', 'draft'])
         self.assertIn('12', records[1]['title'])
+
+    def test_old_draft_date_is_corrected_once_with_evidence(self):
+        text = 'Denuncia verbal por hechos del 01/02/2022 presentada el 15/02/2022.'
+        self.upload(text)
+        self.db.execute("""
+            UPDATE activities SET event_date='2022-02-01', pdf_key=replace(pdf_key,'2022-02-15','2022-02-01'),
+                excerpt='', summary='Detectada en prueba.pdf, página 1. Revisa la fecha y la etapa con el original.'
+        """)
+        with patch.object(intake, 'pdf_text', return_value=([text], False, '')):
+            for _ in range(2):
+                self.client.post('/expedientes/1/documentos/1/etapas', data={'csrf': 'test'})
+        rows = self.db.execute('SELECT event_date, excerpt, summary FROM activities').fetchall()
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]['event_date'].isoformat(), '2022-02-15')
+        self.assertEqual(rows[0]['excerpt'], text)
+        self.assertIn('Confianza', rows[0]['summary'])
+
+    def test_repeated_act_in_different_documents_is_flagged(self):
+        self.upload(COMPLAINTS[0])
+        self.content += b'\n% Second copy\n'
+        response = self.upload(COMPLAINTS[0])
+        self.assertEqual(response.text.count('Posible duplicado en otro PDF'), 2)
+        self.db.execute("UPDATE activities SET pdf_state='discarded' WHERE id=1")
+        self.assertNotIn('Posible duplicado', self.client.get('/expedientes/1').text)

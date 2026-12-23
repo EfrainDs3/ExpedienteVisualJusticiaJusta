@@ -32,7 +32,16 @@ DISPOSITION = re.compile(r'\bdisposicion fiscal\b')
 FORMALIZATION = re.compile(r'\bformaliz(?:acion|o|a) (?:y continuacion )?(?:de )?(?:la )?investigacion preparatoria\b')
 CONCLUSION = re.compile(r'\b(?:conclusion|concluyo|cierre) (?:de )?(?:la )?investigacion preparatoria\b')
 RESOLUTION_HEADER = re.compile(r'\bresolucion\s+(?:numero|nro\.?|n[.°º]+)\s*:?')
-HEARING_CONTEXT = re.compile(r'\bv[ií]stos y o[ií]dos\b.{0,650}\bjuicio\b')
+VERDICT_HEADING = re.compile(
+    r'^[ \t]*sentencia(?: (?:absolutoria|condenatoria|de primera instancia))?(?:[ \t]*\( *va a doble cara *\))?[. :]*$', re.M)
+NEGATED = re.compile(
+    r'\b(?:no|nunca|jamas|sin)\s+(?:(?:se|ha|hubo|fue|existe|consta|hay|la|el|una|un|realizar|realizado|'
+    r'celebrar|celebrado|dispuesto|dispuso|dictado|dicto|presento|formulo|de|que|aun|llego|a|pudo)\s+){0,6}$')
+SUSPENSION = re.compile(r'\b(?:suspend(?:er|e|ida|ido|io|ase)|suspension|reprogram(?:a|ar|ada|ado|acion|ese)|aplazamiento)\b')
+HEARING = re.compile(
+    r'\b(?:acta (?:de |del )?|se (?:realizo|instalo|celebro|llevo a cabo) (?:la |el )?)'
+    r'(?:audiencia (?:de |del )?)?(juicio oral|control de (?:la )?acusacion)\b')
+CHARGE_EVENT = re.compile(r'\b(?:formulo|presento) (?:su |el )?requerimiento (?:de acusacion|acusatorio)\b')
 DATED_TRIAL_ORDER = re.compile(r'\bauto de enjuiciamiento\s+(?:de fecha|del)\s+')
 RECORD_NUMBER = re.compile(r'^\s*:?\s*(?:numero|nro\.?|n[.°º]+)?\s*:?\s*(\d+(?:[-/]\d+)*)\b')
 
@@ -67,11 +76,50 @@ def dates_in(text):
         yield start, value
 
 
+def negated(text, position):
+    return bool(NEGATED.search(text[max(0, position-90):position]))
+
+
+def complaint_date(context):
+    dates = list(dates_in(context))
+    for start, value in dates:
+        if re.search(r'\b(?:presentad[ao]|interpuest[ao]|se presento|se interpuso|recibida) (?:el |con fecha |en fecha )?$', context[:start]):
+            return start, value
+    if dates:
+        start, value = dates[0]
+        prefix = context[:start]
+        if re.search(r'\b(?:hechos?|ocurrid[ao]s?|notificad[ao]|notificacion|sucesos?)\b', prefix):
+            return None
+        if re.search(r'\b(?:del?|fecha)\s*:? *$', prefix) or (
+            RECORD_NUMBER.match(prefix) and prefix.rstrip().endswith('(')
+        ):
+            return start, value
+    return None
+
+
+def event_date(text, match):
+    """Use dates explicitly attached to a dated act, before or after its verb."""
+    after = text[match.end():match.end()+110]
+    for start, value in dates_in(after):
+        if re.fullmatch(r'[\s,:-]*(?:fiscal )?(?:(?:realizada|celebrada|presentado) )?(?:de fecha |con fecha |fecha: ?|del |el )?', after[:start]):
+            return value
+        break
+    before = text[max(0, match.start()-150):match.start()]
+    for start, end, value in reversed(list(date_spans(before))):
+        if re.search(r'\b(?:con fecha|el|en fecha) $', before[:start]) and re.fullmatch(
+            r'[, ]*(?:(?:el )?ministerio publico |(?:la )?fiscalia )?', before[end:]
+        ):
+            return value
+    return None
+
+
 def find_activities(pages):
     recognized = {}
     numbered_on_page = set()
 
-    def add(code, stage, label, event_date, page, position, prefix=''):
+    def add(code, stage, label, event_date, page, position, prefix='', *, direct=False):
+        if negated(text, position):
+            return
         number = RECORD_NUMBER.match(prefix)
         identity = f'p{page}-{position}'
         if number:
@@ -87,34 +135,62 @@ def find_activities(pages):
             return
         recognized.setdefault((code, event_date, identity), dict(
             code=code, stage=stage, title=label, date=event_date, page=page, identity=identity,
+            excerpt=original[max(0, position-155):position+370].replace('\x00', ''),
+            confidence='Alta' if direct else 'Media',
         ))
 
+    prior_verdict = False
     for page_number, page in enumerate(pages, 1):
-        text = ' '.join(normalized_text(page).split())
+        original = ' '.join(page.split())
+        text = normalized_text(original)
 
         for match in COMPLAINT.finditer(text):
-            context = re.split(r';|\b(?:nota de agente|oficio|acta de|informe|escrito de denuncia)\b',
-                               text[match.end():match.end()+155], maxsplit=1)[0]
-            found = next(dates_in(context), None)
+            context = re.split(r';|\b(?:nota de agente|oficio|acta de|informe|escrito de denuncia|denuncia verbal|denuncia penal)\b',
+                               text[match.end():match.end()+250], maxsplit=1)[0]
+            found = complaint_date(context)
             if found:
                 prefix = context[:found[0]]
-                if re.search(r'\b(?:del?|presentad[ao](?: el)?|fecha)\b', prefix) or (
-                    RECORD_NUMBER.match(prefix) and prefix.rstrip().endswith('(')
-                ):
-                    add('denuncia', 'preliminar', 'Denuncia citada en el PDF', found[1], page_number,
-                        match.start(), prefix)
+                add('denuncia', 'preliminar', 'Denuncia citada en el PDF', found[1], page_number,
+                    match.start(), prefix, direct=bool(re.search(r'presentad|interpuest', prefix)))
 
         dispositions = list(DISPOSITION.finditer(text))
         for index, match in enumerate(dispositions):
             stop = dispositions[index+1].start() if index+1 < len(dispositions) else len(text)
             context = text[match.end():min(stop, match.end()+300)]
-            found = next(dates_in(context[:155]), None)
-            if found and FORMALIZATION.search(context):
-                add('formalizacion', 'preparatoria', 'Formalización de la investigación preparatoria', found[1],
-                    page_number, match.start(), context[:found[0]])
-            if found and CONCLUSION.search(context):
-                add('conclusion', 'preparatoria', 'Conclusión de la investigación preparatoria', found[1],
-                    page_number, match.start(), context[:found[0]])
+            actions = sorted((m.start(), m.end(), code, title)
+                             for pattern, code, title in (
+                                 (FORMALIZATION, 'formalizacion', 'Formalización de la investigación preparatoria'),
+                                 (CONCLUSION, 'conclusion', 'Conclusión de la investigación preparatoria'))
+                             for m in pattern.finditer(context))
+            previous = 0
+            for action_index, (start, end, code, title) in enumerate(actions):
+                dates = list(dates_in(context[previous:start]))
+                prefix = context[:dates[-1][0]] if dates and previous == 0 else ''
+                when = dates[-1][1] if dates else None
+                next_start = actions[action_index+1][0] if action_index+1 < len(actions) else len(context)
+                following = context[end:min(end+100, next_start)]
+                explicit = next(date_spans(following), None)
+                consumed = end
+                if explicit and re.fullmatch(r'[, ]*(?:el|del|de fecha|con fecha) ', following[:explicit[0]]):
+                    when = explicit[2]
+                    consumed = end + explicit[1]
+                if when and not negated(context, start):
+                    add(code, 'preparatoria', title, when, page_number, match.start() if not previous else match.end()+start,
+                        prefix, direct=bool(consumed > end or len(dates) == 1))
+                previous = consumed
+
+        for match in HEARING.finditer(text):
+            when = event_date(text, match)
+            if when and not SUSPENSION.search(text[match.end():match.end()+90].split('. ')[0]):
+                trial = match[1] == 'juicio oral'
+                add('juicio_oral' if trial else 'control', 'juicio' if trial else 'intermedia',
+                    'Audiencia de juicio oral' if trial else 'Audiencia de control de acusación',
+                    when, page_number, match.start(), direct=True)
+
+        for match in CHARGE_EVENT.finditer(text):
+            if when := event_date(text, match):
+                add('acusacion', 'intermedia', 'Requerimiento de acusación fiscal', when,
+                    page_number, match.start(), direct=True)
 
         for match in re.finditer(r'\basunto\s*:\s*remite requerimiento (?:acusatorio|de acusacion)\b', text):
             header = text[max(0, match.start()-450):match.start()]
@@ -129,16 +205,30 @@ def find_activities(pages):
                 add('enjuiciamiento', 'intermedia', 'Auto de enjuiciamiento citado en el PDF', found[1],
                     page_number, match.start())
 
-        for header in RESOLUTION_HEADER.finditer(text[:2100]):
-            context = text[header.end():header.end()+950]
-            found = next(dates_in(context[:220]), None)
-            if found and HEARING_CONTEXT.search(context):
+        headers = list(RESOLUTION_HEADER.finditer(text))
+        heading = VERDICT_HEADING.search(normalized_text(page))
+        for index, header in enumerate(headers):
+            stop = headers[index+1].start() if index+1 < len(headers) else len(text)
+            context = text[header.end():min(stop, header.end()+950)]
+            found = next(dates_in(context[:220].split('vistos y oidos')[0]), None)
+            if not found:
+                continue
+            if index == 0 and (heading or (prior_verdict and 'vistos y oidos' in context)) and not SUSPENSION.search(context[:300]):
                 add('sentencia', 'juicio', 'Sentencia de juicio oral', found[1], page_number,
                     header.start(), context[:found[0]])
-            if found and re.search(r'\bdado cuenta\b', context[:300]) and re.search(
+            elif re.search(r'\bdado cuenta\b', context[:300]) and re.search(
                 r'\bcorrase traslado\b.{0,420}\bacusad[ao]|\bcorrase traslado\b.{0,420}\bacusacion\b', context,
             ):
                 add('traslado', 'intermedia', 'Resolución de traslado de la acusación', found[1], page_number,
                     header.start(), context[:found[0]])
+            elif re.search(r'\b(?:se resuelve|resuelvo|se dispone|se suspende|se reprograma)\b', context):
+                title = 'Resolución judicial'
+                if SUSPENSION.search(context) and 'audiencia' in context:
+                    title = 'Suspensión o reprogramación de audiencia'
+                stage_match = re.search(r'\b(juicio oral|control de (?:la )?acusacion)\b', context)
+                if stage_match and not negated(context, stage_match.start()):
+                    stage = 'juicio' if stage_match[1] == 'juicio oral' else 'intermedia'
+                    add('resolucion', stage, title, found[1], page_number, header.start(), context[:found[0]])
+        prior_verdict = bool(heading and not headers)
 
     return sorted(recognized.values(), key=lambda item: (item['date'], item['page']))
